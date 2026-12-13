@@ -21,6 +21,7 @@ test('built pages contain complete content, metadata and hydration assets', asyn
       assert.match(html, /发布快照/)
       assert.match(html, /发布渠道/)
       assert.match(html, /Beta/)
+      assert.match(html, /自动选择/)
     }
   }
 })
