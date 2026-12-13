@@ -30,7 +30,7 @@ Visitors can use either a phone or desktop browser. Legacy entry URLs redirect t
 
 - Android supports remote management and local Minecraft Java hosting.
 - Windows and Linux stable packages are for remote management.
-- The download page offers stable and beta channels; beta builds are labeled as test versions and keep their own verified checksums.
+- The download page offers stable and beta channels; the download source (GitHub or CNB) is selected automatically from measured latency, and beta builds keep their own verified checksums.
 - HarmonyOS NEXT HAP and device verification are pending.
 - Development screenshots are labeled as such.
 - The site works without WebGL and follows reduced-motion preferences.

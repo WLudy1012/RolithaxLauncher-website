@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { APK, CHANNELS, DESKTOP, DESKTOP_BUILDS, PROVIDERS, compareVersions, fetchRelease, formatSize, preferredSource, releaseSnapshots, runtimeVersion } from '../lib/releases.js'
+import { fastestSource, measureSources } from '../lib/latency.js'
 
 const sources = Object.keys(PROVIDERS)
 const channelKeys = Object.keys(CHANNELS)
@@ -9,7 +10,9 @@ const releases = reactive(releaseSnapshots('stable'))
 const betaReleases = reactive(releaseSnapshots('beta'))
 const statuses = reactive({ cnb: 'snapshot', github: 'snapshot' })
 const betaStatuses = reactive({ cnb: 'snapshot', github: 'snapshot' })
-const selectedSource = ref(null)
+const latencies = reactive({ cnb: null, github: null })
+const latencyWinner = ref(null)
+const probing = ref(false)
 const copyFeedback = ref('')
 const copiedAsset = ref('')
 
@@ -19,15 +22,21 @@ const isBeta = computed(() => channel.value === 'beta')
 const channelInfo = computed(() => CHANNELS[channel.value])
 const availableSources = computed(() => sources.filter((key) => activeReleases.value[key]?.tag))
 const source = computed(() => {
-  const selected = selectedSource.value
-  if (selected && availableSources.value.includes(selected)) return selected
+  const available = availableSources.value
+  if (!available.length) return 'github'
+  if (latencyWinner.value && available.includes(latencyWinner.value)) return latencyWinner.value
   const preferred = preferredSource(activeReleases.value)
-  return availableSources.value.includes(preferred) ? preferred : (availableSources.value[0] ?? 'github')
+  return available.includes(preferred) ? preferred : available[0]
 })
 const release = computed(() => activeReleases.value[source.value] ??
   activeReleases.value[availableSources.value[0]] ?? releases[source.value])
 const provider = computed(() => PROVIDERS[source.value])
-const updating = computed(() => sources.some((key) => activeStatuses.value[key] === 'loading'))
+const updating = computed(() => probing.value || sources.some((key) => activeStatuses.value[key] === 'loading'))
+
+function latencyLabel(key) {
+  const value = latencies[key]
+  return typeof value === 'number' && Number.isFinite(value) ? `${value} ms` : '不可用'
+}
 
 const packages = computed(() => {
   const current = release.value
@@ -91,16 +100,34 @@ async function refreshReleases() {
   activeRequest?.abort()
   const request = new AbortController()
   activeRequest = request
-  await Promise.all(sources.flatMap((key) => [
-    load(key, 'stable', request.signal),
-    load(key, 'beta', request.signal),
-  ]))
+  probing.value = true
+  const probeTask = (async () => {
+    try {
+      const snapshot = activeReleases.value
+      const result = await measureSources({
+        cnb: snapshot.cnb?.tag,
+        github: snapshot.github?.tag,
+      }, request.signal)
+      if (request.signal.aborted) return
+      latencies.cnb = result.cnb
+      latencies.github = result.github
+      latencyWinner.value = fastestSource(result)
+    } finally {
+      if (activeRequest === request) probing.value = false
+    }
+  })()
+  await Promise.all([
+    probeTask,
+    ...sources.flatMap((key) => [
+      load(key, 'stable', request.signal),
+      load(key, 'beta', request.signal),
+    ]),
+  ])
 }
 
 function selectChannel(value) {
   if (!channelKeys.includes(value)) return
   channel.value = value
-  selectedSource.value = null
   copyFeedback.value = ''
   copiedAsset.value = ''
   try {
@@ -111,13 +138,6 @@ function selectChannel(value) {
   } catch {
     // 本地 file:// 预览等场景忽略地址栏同步失败
   }
-}
-
-function selectSource(value) {
-  if (!availableSources.value.includes(value)) return
-  selectedSource.value = value
-  copyFeedback.value = ''
-  copiedAsset.value = ''
 }
 
 async function copyHash(hash, name) {
@@ -194,20 +214,18 @@ onBeforeUnmount(() => activeRequest?.abort())
             </label>
           </fieldset>
 
-          <fieldset class="source-picker">
-            <legend>下载来源</legend>
-            <label v-for="key in sources" :key="key" class="source-option">
-              <input
-                type="radio"
-                name="release-source"
-                :value="key"
-                :checked="source === key"
-                :disabled="!activeReleases[key]?.tag"
-                @change="selectSource(key)"
-              >
-              <span>{{ PROVIDERS[key].name }} <small>{{ activeReleases[key]?.tag ?? '暂无' }}</small></span>
-            </label>
-          </fieldset>
+          <div class="auto-source" aria-live="polite">
+            <span class="auto-source-label">下载来源 · 自动选择</span>
+            <span
+              v-for="key in sources"
+              :key="'latency-' + key"
+              class="auto-source-option"
+              :data-best="source === key"
+            >
+              {{ PROVIDERS[key].name }} <small>{{ latencyLabel(key) }}</small>
+            </span>
+            <span v-if="probing" class="auto-source-testing">测速中…</span>
+          </div>
         </div>
       </div>
 
@@ -250,7 +268,7 @@ onBeforeUnmount(() => activeRequest?.abort())
         <div>
           <p v-if="activeStatuses[source] === 'loading'">正在同步 {{ provider.name }}。当前显示已核对的公开发布记录。</p>
           <p v-else-if="activeStatuses[source] === 'snapshot'">暂时无法同步 {{ provider.name }}。当前显示 {{ release.tag }} 的发布快照。</p>
-          <p v-else>附件与 SHA-256 来自 {{ provider.name }} 的公开发布记录。</p>
+          <p v-else>附件与 SHA-256 来自 {{ provider.name }}（按延迟自动选择，{{ latencyLabel(source) }}）。</p>
           <p v-if="isBeta">当前为 Beta 渠道：同一版本可能随时被新的测试版替代，正式使用请切换到稳定版。</p>
           <p v-if="activeReleases.cnb.tag !== activeReleases.github.tag">两个来源的版本不同，请以当前选择显示的版本号为准。</p>
         </div>
@@ -467,6 +485,46 @@ onBeforeUnmount(() => activeRequest?.abort())
 .channel-picker .source-option input:checked + span {
   border-color: var(--accent);
   color: var(--text);
+}
+
+.auto-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.auto-source-label {
+  width: 100%;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.auto-source-option {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.auto-source-option[data-best="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.auto-source-option small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.auto-source-testing {
+  color: var(--muted);
 }
 
 .release-channel-hint {
