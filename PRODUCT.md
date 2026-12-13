@@ -8,7 +8,7 @@ Web
 
 ## Stack
 
-Vue 3 single-file components, Vite client and server builds, and a Cloudflare Pages Advanced Mode Worker. Every document request receives Vue SSR; the browser hydrates the same components. Build-time HTML provides a static fallback. The Worker also serves the public CNB release feed.
+Vue 3 single-file components, Vite client and server builds, and build-time prerendering on Cloudflare Pages. Documents are rendered to static HTML at build time and hydrated by the same component tree in the browser; there is no runtime renderer. A single Pages Function serves the public CNB release feed at `/api/releases/cnb`; every other route is static.
 
 ## Users
 
@@ -30,6 +30,7 @@ Visitors can use either a phone or desktop browser. Legacy entry URLs redirect t
 
 - Android supports remote management and local Minecraft Java hosting.
 - Windows and Linux stable packages are for remote management.
+- The download page offers stable and beta channels; beta builds are labeled as test versions and keep their own verified checksums.
 - HarmonyOS NEXT HAP and device verification are pending.
 - Development screenshots are labeled as such.
 - The site works without WebGL and follows reduced-motion preferences.

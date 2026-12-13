@@ -32,9 +32,9 @@ Google Search Console 的站点验证文件为 `public/google308c54d9be376f92.ht
 
 ## 下载数据
 
-静态 HTML 展示仓库内已核对的公开发布快照，明确标记为「发布快照」。页面加载后同步 GitHub 与 CNB 最新版本；请求失败保留可用下载链接。Java 运行时按需下载。更新静态正文需要重新构建发布。
+静态 HTML 展示仓库内已核对的公开发布快照，明确标记为「发布快照」。页面加载后同步 GitHub 与 CNB 的稳定版与 Beta 版本；请求失败保留可用下载链接。Beta 渠道单独标注为测试版本，正式使用引导用户切回稳定版。Java 运行时按需下载。更新静态正文需要重新构建发布。
 
-`/api/releases/cnb` 使用 `functions/api/releases/cnb.js`，由 Pages Functions 的文件路由提供。仅访问固定上游，限制响应体积与请求时间，支持 GET / HEAD；其他方法返回 405。
+`/api/releases/cnb` 使用 `functions/api/releases/cnb.js`，由 Pages Functions 的文件路由提供。默认返回 CNB 最新稳定版；`?channel=beta` 时改为读取 CNB Releases 列表并选出最新预发布版本。仅访问固定上游，限制响应体积与请求时间，支持 GET / HEAD；其他方法返回 405。
 
 ## Cloudflare 发布
 
