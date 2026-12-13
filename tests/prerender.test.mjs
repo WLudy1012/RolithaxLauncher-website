@@ -19,6 +19,8 @@ test('built pages contain complete content, metadata and hydration assets', asyn
       assert.match(html, /RolithaxLauncher\.apk/)
       assert.match(html, /SHA-256/)
       assert.match(html, /发布快照/)
+      assert.match(html, /发布渠道/)
+      assert.match(html, /Beta/)
     }
   }
 })
@@ -54,4 +56,28 @@ test('release API preserves GET, HEAD and method restrictions', async (t) => {
     if (method === 'GET') assert.equal((await response.json()).tag_name, 'v1.0.0')
     if (method === 'POST') assert.equal(response.headers.get('allow'), 'GET, HEAD')
   }
+})
+
+test('release API serves the newest beta from the CNB release list', async (t) => {
+  const release = (tag, prerelease, published) => ({
+    tag_name: tag,
+    published_at: published,
+    draft: false,
+    prerelease,
+    assets: [{ name: 'RolithaxLauncher.apk', size: 1, hash_value: 'b'.repeat(64) }],
+  })
+  t.mock.method(globalThis, 'fetch', async () => Response.json([
+    release('v1.8.6', false, '2026-11-28T14:54:10Z'),
+    release('v1.9.0-Beta', true, '2026-12-13T00:20:38Z'),
+    release('v1.9.1-Beta', true, '2026-12-13T01:41:05Z'),
+  ]))
+  const response = await onRequest({
+    request: new Request('https://rolithax.wludy.xyz/api/releases/cnb?channel=beta'),
+    waitUntil() {},
+  })
+  assert.equal(response.status, 200)
+  const payload = await response.json()
+  assert.equal(payload.tag_name, 'v1.9.1-Beta')
+  assert.equal(payload.prerelease, true)
+  assert.equal(payload.assets[0].hash_value, 'b'.repeat(64))
 })

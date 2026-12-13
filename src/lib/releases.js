@@ -1,6 +1,7 @@
 const TAG = /^v\d+(?:\.\d+){1,3}(?:-(?:Beta|Force))?$/
 const RUNTIME = /^jre(\d+)-[\w.-]+\.tar\.(?:xz|gz)$/i
 const SHA256 = /^[a-f0-9]{64}$/i
+const GITHUB_RELEASES = 'https://api.github.com/repos/WLudy1012/RolithaxLauncher/releases?per_page=20'
 
 export const APK = {
   current: 'RolithaxLauncher.apk',
@@ -26,6 +27,19 @@ export const PROVIDERS = {
   },
 }
 
+export const CHANNELS = {
+  stable: {
+    label: '稳定版',
+    name: '正式版',
+    hint: '经过完整发布流程的正式版本，适合日常使用。',
+  },
+  beta: {
+    label: 'Beta',
+    name: '测试版',
+    hint: '测试版本可能不稳定，用于提前体验新功能并反馈问题。',
+  },
+}
+
 export const DESKTOP_BUILDS = 'https://github.com/WLudy1012/RolithaxLauncher/actions/workflows/desktop.yml'
 
 const runtimes = [
@@ -37,29 +51,6 @@ const runtimes = [
   ['jre21-arm64-20260223-release.tar.xz', 29922352, 'd055fc953771e6cfd2206ef770ca675d69b5e4cfd9f3f1e6820ba5820c3cc1dc'],
   ['jre25-arm64-20260223-release.tar.xz', 39109820, '0fdf6d19fe66ea61c12caa24bd655227ddb0d7d9c16c0f13281a7c2878635286'],
 ]
-
-const publishedSnapshots = {
-  cnb: {
-    tag: 'v1.8.6',
-    publishedAt: '2026-11-28T14:54:10Z',
-    assets: [
-      [APK.current, 14648206, 'ea43f910b48ee6e40587dbf225b9285447f014eb23ae34e109bfe4c86f1a382e'],
-      ...runtimes,
-      ['SHA256SUMS.txt', 761, '55ec286782729576a7ab468a6b6beb96abede234bfe91fc66759226f2d0e6f7d'],
-    ],
-  },
-  github: {
-    tag: 'v1.8.6',
-    publishedAt: '2026-11-28T14:51:08Z',
-    assets: [
-      [APK.current, 14648206, '24e50cbb302c9f2cc187f5e42d95211869475d80491bf378da9b43a58011774d'],
-      [DESKTOP.windows, 68471982, '21a120361ece9a981fa89fefe68203e0a8d37398c1e89499d1d905f56881422e'],
-      [DESKTOP.linux, 81295121, '4e5ac60e8b730a90beb603c10692b59f5eb10030f56866fff9cfbf390798f17a'],
-      ...runtimes,
-      ['SHA256SUMS.txt', 962, 'df7a53343eb3b255db2e359c1603ac7883bb976d162da77ccf167f8070e7302f'],
-    ],
-  },
-}
 
 export function runtimeVersion(assetName) {
   return Number(RUNTIME.exec(assetName)?.[1]) || null
@@ -117,8 +108,56 @@ export function normalizeRelease(payload, source) {
   }
 }
 
-export function releaseSnapshots() {
-  return Object.fromEntries(Object.entries(publishedSnapshots).map(([source, snapshot]) => [
+const stableSnapshots = {
+  cnb: {
+    tag: 'v1.8.6',
+    publishedAt: '2026-11-28T14:54:10Z',
+    assets: [
+      [APK.current, 14648206, 'ea43f910b48ee6e40587dbf225b9285447f014eb23ae34e109bfe4c86f1a382e'],
+      ...runtimes,
+      ['SHA256SUMS.txt', 761, '55ec286782729576a7ab468a6b6beb96abede234bfe91fc66759226f2d0e6f7d'],
+    ],
+  },
+  github: {
+    tag: 'v1.8.6',
+    publishedAt: '2026-11-28T14:51:08Z',
+    assets: [
+      [APK.current, 14648206, '24e50cbb302c9f2cc187f5e42d95211869475d80491bf378da9b43a58011774d'],
+      [DESKTOP.windows, 68471982, '21a120361ece9a981fa89fefe68203e0a8d37398c1e89499d1d905f56881422e'],
+      [DESKTOP.linux, 81295121, '4e5ac60e8b730a90beb603c10692b59f5eb10030f56866fff9cfbf390798f17a'],
+      ...runtimes,
+      ['SHA256SUMS.txt', 962, 'df7a53343eb3b255db2e359c1603ac7883bb976d162da77ccf167f8070e7302f'],
+    ],
+  },
+}
+
+// Beta 快照用于接口不可达时兜底；正式发布渠道以 live 数据为准。
+const betaSnapshots = {
+  cnb: {
+    tag: 'v1.9.1-Beta',
+    publishedAt: '2026-12-13T01:41:05Z',
+    assets: [
+      [APK.current, 14730722, '66737888ce79b9200096e25b6682c424f3ea209afdcf48a69ad5480d43bcfd04'],
+      ...runtimes,
+      ['SHA256SUMS.txt', 761, '372e3ca67e20c063bcd743566ca21114d0e550fdd73c06070df882d8d80c2125'],
+    ],
+  },
+  github: {
+    tag: 'v1.9.1-Beta',
+    publishedAt: '2026-12-13T01:38:20Z',
+    assets: [
+      [APK.current, 14730722, '37bbc47ad281b2c81561a5938d7ca4e029fd4843992b6f7d83d03c01266e50fc'],
+      [DESKTOP.windows, 68448769, '765705965a6926bf594d3b97dd32dc0cf4a7032af678362df80fd0b5d43ee52f'],
+      [DESKTOP.linux, 81304416, '56d700687869e168c7040a09e79642edc18c400fde3219808d8dc0ab523e5710'],
+      ...runtimes,
+      ['SHA256SUMS.txt', 962, '13dcc5f28eb91f8d479fb2ed58030e27272816f74965eed62a20a19ce85ecbca'],
+    ],
+  },
+}
+
+export function releaseSnapshots(channel = 'stable') {
+  const snapshots = channel === 'beta' ? betaSnapshots : stableSnapshots
+  return Object.fromEntries(Object.entries(snapshots).map(([source, snapshot]) => [
     source,
     normalizeRelease({
       tag_name: snapshot.tag,
@@ -140,33 +179,78 @@ export function compareVersions(first, second) {
   return versionOrder(first).map((number, index) => number - secondOrder[index]).find(Boolean) || 0
 }
 
+/** 选择要展示的来源；任一渠道缺少数据时使用另一渠道，避免空白下载页。 */
 export function preferredSource(releases) {
-  return compareVersions(releases.cnb.tag, releases.github.tag) > 0 ? 'cnb' : 'github'
+  const cnb = releases?.cnb?.tag
+  const github = releases?.github?.tag
+  if (!cnb) return 'github'
+  if (!github) return 'cnb'
+  return compareVersions(cnb, github) > 0 ? 'cnb' : 'github'
 }
 
-async function requestRelease(url, source, signal) {
+function withTimeout(signal, timeoutMs) {
   const controller = new AbortController()
   const abort = () => controller.abort()
   if (signal.aborted) abort()
   signal.addEventListener('abort', abort, { once: true })
-  const timer = setTimeout(abort, 4000)
+  const timer = setTimeout(abort, timeoutMs)
+  return {
+    signal: controller.signal,
+    dispose() {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', abort)
+    },
+  }
+}
 
+async function fetchJson(url, signal, timeoutMs = 4000) {
+  const request = withTimeout(signal, timeoutMs)
   try {
     const response = await fetch(url, {
       headers: { Accept: 'application/json' },
-      signal: controller.signal,
+      signal: request.signal,
     })
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
       throw new Error('Public release metadata unavailable')
     }
-    return normalizeRelease(await response.json(), source)
+    return await response.json()
   } finally {
-    clearTimeout(timer)
-    signal.removeEventListener('abort', abort)
+    request.dispose()
   }
 }
 
-export async function fetchRelease(source, signal, pageUrl = window.location.href) {
+async function requestRelease(url, source, signal) {
+  return normalizeRelease(await fetchJson(url.toString(), signal), source)
+}
+
+/** GitHub 的 releases 列表里挑出最新的 Beta 版本。 */
+async function requestBetaRelease(signal) {
+  const list = await fetchJson(GITHUB_RELEASES, signal, 5000)
+  if (!Array.isArray(list)) throw new Error('Invalid public release list')
+  const candidate = list
+    .filter((item) => item && !item.draft && item.prerelease === true &&
+      typeof item.tag_name === 'string' && TAG.test(item.tag_name))
+    .sort((first, second) => compareVersions(second.tag_name, first.tag_name))[0]
+  if (!candidate) throw new Error('No beta release')
+  return normalizeRelease({
+    tag_name: candidate.tag_name,
+    body: candidate.body,
+    published_at: candidate.published_at,
+    draft: false,
+    prerelease: true,
+    assets: candidate.assets,
+  }, 'github')
+}
+
+/**
+ * 读取指定渠道的最新发布数据。
+ * 稳定版沿用 latest 接口；Beta 走 GitHub releases 列表与 CNB 的 releases 列表代理。
+ */
+export async function fetchRelease(source, signal, pageUrl = window.location.href, channel = 'stable') {
+  if (channel === 'beta') {
+    if (source === 'github') return requestBetaRelease(signal)
+    return requestRelease(new URL('./api/releases/cnb?channel=beta', pageUrl), source, signal)
+  }
   const direct = PROVIDERS[source].latest
   if (source === 'github') return requestRelease(direct, source, signal)
   try {

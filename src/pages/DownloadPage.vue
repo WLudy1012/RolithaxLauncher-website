@@ -1,17 +1,33 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { APK, DESKTOP, DESKTOP_BUILDS, PROVIDERS, compareVersions, fetchRelease, formatSize, preferredSource, releaseSnapshots, runtimeVersion } from '../lib/releases.js'
+import { APK, CHANNELS, DESKTOP, DESKTOP_BUILDS, PROVIDERS, compareVersions, fetchRelease, formatSize, preferredSource, releaseSnapshots, runtimeVersion } from '../lib/releases.js'
 
 const sources = Object.keys(PROVIDERS)
-const releases = reactive(releaseSnapshots())
+const channelKeys = Object.keys(CHANNELS)
+const channel = ref('stable')
+const releases = reactive(releaseSnapshots('stable'))
+const betaReleases = reactive(releaseSnapshots('beta'))
 const statuses = reactive({ cnb: 'snapshot', github: 'snapshot' })
+const betaStatuses = reactive({ cnb: 'snapshot', github: 'snapshot' })
 const selectedSource = ref(null)
-const source = computed(() => selectedSource.value || preferredSource(releases))
-const release = computed(() => releases[source.value])
-const provider = computed(() => PROVIDERS[source.value])
-const updating = computed(() => sources.some((key) => statuses[key] === 'loading'))
 const copyFeedback = ref('')
 const copiedAsset = ref('')
+
+const activeReleases = computed(() => channel.value === 'beta' ? betaReleases : releases)
+const activeStatuses = computed(() => channel.value === 'beta' ? betaStatuses : statuses)
+const isBeta = computed(() => channel.value === 'beta')
+const channelInfo = computed(() => CHANNELS[channel.value])
+const availableSources = computed(() => sources.filter((key) => activeReleases.value[key]?.tag))
+const source = computed(() => {
+  const selected = selectedSource.value
+  if (selected && availableSources.value.includes(selected)) return selected
+  const preferred = preferredSource(activeReleases.value)
+  return availableSources.value.includes(preferred) ? preferred : (availableSources.value[0] ?? 'github')
+})
+const release = computed(() => activeReleases.value[source.value] ??
+  activeReleases.value[availableSources.value[0]] ?? releases[source.value])
+const provider = computed(() => PROVIDERS[source.value])
+const updating = computed(() => sources.some((key) => activeStatuses.value[key] === 'loading'))
 
 const packages = computed(() => {
   const current = release.value
@@ -27,9 +43,10 @@ const packages = computed(() => {
     { id: 'linux', name: 'Linux', format: 'TAR.GZ / x64', filename: DESKTOP.linux, description: '归档内含 Java 运行时。解压后运行 RolithaxLauncher/bin/RolithaxLauncher。' },
   ]
   return [...android, ...desktop].map((item) => {
-    const assetSource = current.assets[item.filename] ? source.value : 'github'
-    const assetRelease = releases[assetSource]
-    return { ...item, asset: assetRelease.assets[item.filename], tag: assetRelease.tag, source: assetSource }
+    const local = activeReleases.value[source.value]
+    const fallback = !local?.assets[item.filename] && activeReleases.value.github?.assets[item.filename] ? 'github' : source.value
+    const assetRelease = activeReleases.value[fallback]
+    return { ...item, asset: assetRelease?.assets[item.filename], tag: assetRelease?.tag, source: fallback }
   })
 })
 
@@ -51,29 +68,45 @@ const statusLabels = {
 }
 
 let activeRequest
+async function load(key, targetChannel, signal) {
+  const beta = targetChannel === 'beta'
+  const releaseMap = beta ? betaReleases : releases
+  const statusMap = beta ? betaStatuses : statuses
+  statusMap[key] = 'loading'
+  try {
+    const data = await fetchRelease(key, signal, window.location.href, targetChannel)
+    if (signal.aborted) return
+    if (compareVersions(data.tag, releaseMap[key].tag) >= 0) {
+      releaseMap[key] = data
+      statusMap[key] = 'live'
+    } else {
+      statusMap[key] = 'snapshot'
+    }
+  } catch {
+    if (!signal.aborted) statusMap[key] = 'snapshot'
+  }
+}
+
 async function refreshReleases() {
   activeRequest?.abort()
   const request = new AbortController()
   activeRequest = request
-  await Promise.all(sources.map(async (key) => {
-    statuses[key] = 'loading'
-    try {
-      const data = await fetchRelease(key, request.signal)
-      if (!request.signal.aborted) {
-        if (compareVersions(data.tag, releases[key].tag) >= 0) {
-          releases[key] = data
-          statuses[key] = 'live'
-        } else {
-          statuses[key] = 'snapshot'
-        }
-      }
-    } catch {
-      if (!request.signal.aborted) statuses[key] = 'snapshot'
-    }
-  }))
+  await Promise.all(sources.flatMap((key) => [
+    load(key, 'stable', request.signal),
+    load(key, 'beta', request.signal),
+  ]))
+}
+
+function selectChannel(value) {
+  if (!channelKeys.includes(value)) return
+  channel.value = value
+  selectedSource.value = null
+  copyFeedback.value = ''
+  copiedAsset.value = ''
 }
 
 function selectSource(value) {
+  if (!availableSources.value.includes(value)) return
   selectedSource.value = value
   copyFeedback.value = ''
   copiedAsset.value = ''
@@ -107,12 +140,13 @@ onBeforeUnmount(() => activeRequest?.abort())
 
       <aside class="release-overview" aria-label="当前下载版本">
         <div class="release-overview-head">
-          <span class="release-caption">{{ provider.name }} RELEASE</span>
-          <span class="source-status" :data-status="statuses[source]" aria-live="polite">
-            {{ statusLabels[statuses[source]] }}
+          <span class="release-caption">{{ provider.name }} {{ isBeta ? 'BETA' : 'RELEASE' }}</span>
+          <span class="source-status" :data-status="activeStatuses[source]" aria-live="polite">
+            {{ statusLabels[activeStatuses[source]] }}
           </span>
         </div>
         <p class="release-tag">{{ release.tag }}</p>
+        <p v-if="isBeta" class="release-channel-hint">{{ channelInfo.hint }}</p>
         <div class="release-overview-foot">
           <time v-if="release.publishedAt" :datetime="release.publishedAt">{{ dateLabel }}</time>
           <span v-else>{{ dateLabel }}</span>
@@ -128,20 +162,41 @@ onBeforeUnmount(() => activeRequest?.abort())
           <p class="section-intro">Windows 和 Linux 提供 x64 版本。</p>
         </div>
 
-        <fieldset class="source-picker">
-          <legend>下载来源</legend>
-          <label v-for="key in sources" :key="key" class="source-option">
-            <input
-              type="radio"
-              name="release-source"
-              :value="key"
-              :checked="source === key"
-              @change="selectSource(key)"
-            >
-            <span>{{ PROVIDERS[key].name }} <small>{{ releases[key].tag }}</small></span>
-          </label>
-        </fieldset>
+        <div class="package-filters">
+          <fieldset class="source-picker channel-picker">
+            <legend>发布渠道</legend>
+            <label v-for="key in channelKeys" :key="key" class="source-option">
+              <input
+                type="radio"
+                name="release-channel"
+                :value="key"
+                :checked="channel === key"
+                @change="selectChannel(key)"
+              >
+              <span>{{ CHANNELS[key].label }}</span>
+            </label>
+          </fieldset>
+
+          <fieldset class="source-picker">
+            <legend>下载来源</legend>
+            <label v-for="key in sources" :key="key" class="source-option">
+              <input
+                type="radio"
+                name="release-source"
+                :value="key"
+                :checked="source === key"
+                :disabled="!activeReleases[key]?.tag"
+                @change="selectSource(key)"
+              >
+              <span>{{ PROVIDERS[key].name }} <small>{{ activeReleases[key]?.tag ?? '暂无' }}</small></span>
+            </label>
+          </fieldset>
+        </div>
       </div>
+
+      <p v-if="isBeta" class="beta-note" role="note">
+        Beta 为测试版本，可能不稳定；请通过发布说明确认更新内容，并在遇到问题时反馈。
+      </p>
 
       <div class="package-grid">
         <article v-for="item in packages" :id="item.id" :key="item.filename" class="package-card">
@@ -160,7 +215,7 @@ onBeforeUnmount(() => activeRequest?.abort())
             class="button button--primary package-link"
             :href="item.asset.url"
           >下载 {{ item.name }} <span aria-hidden="true">↓</span></a>
-          <a v-else class="button button--quiet package-link" :href="releases[item.source].releaseUrl">
+          <a v-else class="button button--quiet package-link" :href="activeReleases[item.source]?.releaseUrl ?? release.releaseUrl">
             查看 {{ item.name }} 发布附件 <span aria-hidden="true">↗</span>
           </a>
           <details v-if="item.asset?.hash" class="hash-details">
@@ -176,10 +231,11 @@ onBeforeUnmount(() => activeRequest?.abort())
 
       <div class="source-note">
         <div>
-          <p v-if="statuses[source] === 'loading'">正在同步 {{ provider.name }}。当前显示已核对的公开发布记录。</p>
-          <p v-else-if="statuses[source] === 'snapshot'">暂时无法同步 {{ provider.name }}。当前显示 {{ release.tag }} 的发布快照。</p>
+          <p v-if="activeStatuses[source] === 'loading'">正在同步 {{ provider.name }}。当前显示已核对的公开发布记录。</p>
+          <p v-else-if="activeStatuses[source] === 'snapshot'">暂时无法同步 {{ provider.name }}。当前显示 {{ release.tag }} 的发布快照。</p>
           <p v-else>附件与 SHA-256 来自 {{ provider.name }} 的公开发布记录。</p>
-          <p v-if="releases.cnb.tag !== releases.github.tag">两个来源的版本不同，请以当前选择显示的版本号为准。</p>
+          <p v-if="isBeta">当前为 Beta 渠道：同一版本可能随时被新的测试版替代，正式使用请切换到稳定版。</p>
+          <p v-if="activeReleases.cnb.tag !== activeReleases.github.tag">两个来源的版本不同，请以当前选择显示的版本号为准。</p>
         </div>
         <button type="button" class="refresh-button" :disabled="updating" @click="refreshReleases">
           {{ updating ? '同步中…' : '重新同步' }}
@@ -381,6 +437,36 @@ onBeforeUnmount(() => activeRequest?.abort())
   justify-content: space-between;
   gap: 24px;
   margin-bottom: 28px;
+}
+
+.package-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 20px;
+  min-width: 0;
+}
+
+.channel-picker .source-option input:checked + span {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.release-channel-hint {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.beta-note {
+  margin: -6px 0 22px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.7;
 }
 
 .download-page h2 {
