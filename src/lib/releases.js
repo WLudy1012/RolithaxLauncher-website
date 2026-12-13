@@ -110,23 +110,23 @@ export function normalizeRelease(payload, source) {
 
 const stableSnapshots = {
   cnb: {
-    tag: 'v1.8.6',
-    publishedAt: '2026-11-28T14:54:10Z',
+    tag: 'v1.9.2',
+    publishedAt: '2026-12-13T03:05:18Z',
     assets: [
-      [APK.current, 14648206, 'ea43f910b48ee6e40587dbf225b9285447f014eb23ae34e109bfe4c86f1a382e'],
+      [APK.current, 14730718, '05457aa5a31f062e733ced29daf33fb84fc72495984dc06a756bf7f1baca24b0'],
       ...runtimes,
-      ['SHA256SUMS.txt', 761, '55ec286782729576a7ab468a6b6beb96abede234bfe91fc66759226f2d0e6f7d'],
+      ['SHA256SUMS.txt', 761, '219532df079e06c434acfc677d837214adaef0818436d16166ce6931efb66d84'],
     ],
   },
   github: {
-    tag: 'v1.8.6',
-    publishedAt: '2026-11-28T14:51:08Z',
+    tag: 'v1.9.2',
+    publishedAt: '2026-12-13T03:02:31Z',
     assets: [
-      [APK.current, 14648206, '24e50cbb302c9f2cc187f5e42d95211869475d80491bf378da9b43a58011774d'],
-      [DESKTOP.windows, 68471982, '21a120361ece9a981fa89fefe68203e0a8d37398c1e89499d1d905f56881422e'],
-      [DESKTOP.linux, 81295121, '4e5ac60e8b730a90beb603c10692b59f5eb10030f56866fff9cfbf390798f17a'],
+      [APK.current, 14730718, 'ff422d77935f5a3d07cc4f85a1aaa9d9ce29e21a00f929ad6fb7103df170fffb'],
+      [DESKTOP.windows, 68455358, '9a90002ba5d5d903aec2b36b2c14f7750c3e7c5a3ddf5d92886586063a8779af'],
+      [DESKTOP.linux, 81330194, 'e92d9c07e64257502d3d54febd76fba03026f893a76968b58d94a050d1ad8514'],
       ...runtimes,
-      ['SHA256SUMS.txt', 962, 'df7a53343eb3b255db2e359c1603ac7883bb976d162da77ccf167f8070e7302f'],
+      ['SHA256SUMS.txt', 962, '5f1cea99e9568bb8b95efa080ed4cc295e5ce363a7143f1e761dc43aa63720ff'],
     ],
   },
 }
