@@ -40,23 +40,23 @@ const runtimes = [
 
 const publishedSnapshots = {
   cnb: {
-    tag: 'v1.8.3',
-    publishedAt: '2026-11-14T15:07:06Z',
+    tag: 'v1.8.6',
+    publishedAt: '2026-11-28T14:54:10Z',
     assets: [
-      [APK.current, 12984692, '59f687b6a024c765a67860302178a6f4ad89ccf556ff6c6ddf84cb5b08d0c222'],
+      [APK.current, 14648206, 'ea43f910b48ee6e40587dbf225b9285447f014eb23ae34e109bfe4c86f1a382e'],
       ...runtimes,
-      ['SHA256SUMS.txt', 761, 'e4384e2d4daf3a039685d67cdbd5ad9d3aa1b4541719554531dc4ab9ba5698eb'],
+      ['SHA256SUMS.txt', 761, '55ec286782729576a7ab468a6b6beb96abede234bfe91fc66759226f2d0e6f7d'],
     ],
   },
   github: {
-    tag: 'v1.8.3',
-    publishedAt: '2026-11-14T14:51:39Z',
+    tag: 'v1.8.6',
+    publishedAt: '2026-11-28T14:51:08Z',
     assets: [
-      [APK.current, 12984692, 'da4ef5d6015639201e5637d4f9b0943214d00db3bd582f68910c7e3e6bb9f421'],
-      [DESKTOP.windows, 67956230, '6589b408f605485a8cf755567791689bc10a9d1784031ec3bff8faf55e265956'],
-      [DESKTOP.linux, 80817358, 'a2d47158bf9b955db6f45e07a15a0c521b03492b0a184200877e2470c21a5587'],
+      [APK.current, 14648206, '24e50cbb302c9f2cc187f5e42d95211869475d80491bf378da9b43a58011774d'],
+      [DESKTOP.windows, 68471982, '21a120361ece9a981fa89fefe68203e0a8d37398c1e89499d1d905f56881422e'],
+      [DESKTOP.linux, 81295121, '4e5ac60e8b730a90beb603c10692b59f5eb10030f56866fff9cfbf390798f17a'],
       ...runtimes,
-      ['SHA256SUMS.txt', 962, '93d7c6d845879fffb252b8c8e796a8bfbfe31d50d744a1db5db9f7a0d59c30cb'],
+      ['SHA256SUMS.txt', 962, 'df7a53343eb3b255db2e359c1603ac7883bb976d162da77ccf167f8070e7302f'],
     ],
   },
 }
