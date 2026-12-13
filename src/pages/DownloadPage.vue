@@ -103,6 +103,14 @@ function selectChannel(value) {
   selectedSource.value = null
   copyFeedback.value = ''
   copiedAsset.value = ''
+  try {
+    const url = new URL(window.location.href)
+    if (value === 'stable') url.searchParams.delete('channel')
+    else url.searchParams.set('channel', value)
+    window.history.replaceState(null, '', url)
+  } catch {
+    // 本地 file:// 预览等场景忽略地址栏同步失败
+  }
 }
 
 function selectSource(value) {
@@ -122,7 +130,16 @@ async function copyHash(hash, name) {
   }
 }
 
-onMounted(refreshReleases)
+onMounted(() => {
+  // 支持 /download?channel=beta 直接分享测试版下载页
+  try {
+    const requested = new URLSearchParams(window.location.search).get('channel')
+    if (requested && channelKeys.includes(requested)) channel.value = requested
+  } catch {
+    // 地址不可解析时保持默认稳定版
+  }
+  refreshReleases()
+})
 onBeforeUnmount(() => activeRequest?.abort())
 </script>
 
