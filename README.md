@@ -36,7 +36,7 @@ Google Search Console 的站点验证文件为 `public/google308c54d9be376f92.ht
 
 静态 HTML 展示已核对的稳定版快照。浏览器只同步当前渠道，`/download?channel=beta` 可直达测试版。切换渠道会取消之前的请求。先比较 GitHub 与 CNB 的版本，同版时通过同源 Function 的真实状态探测（`?probe=1&tag=...`，由服务端请求小体积 `SHA256SUMS.txt`）比较延迟并选择更快来源；测速失败时回退默认 GitHub 并在页面提示。某个平台缺少附件时，会从当前渠道的另一来源补齐。请核对下载按钮上方的来源和版本，以及该文件对应的 SHA-256。
 
-`server/release-feed.js` 为两个 Pages Functions 提供公共逻辑。CNB 默认走 `/api/releases/cnb`。GitHub 优先直连，限流或请求失败时尝试 `/api/releases/github`。加上 `?channel=beta` 可获取测试版。两个接口只读固定仓库的公开发布数据，支持 GET 和 HEAD，按来源、渠道缓存 180 秒；`?refresh=1` 跳过 Function 缓存，页面“重新同步”同时使用 `cache: no-store` 绕过浏览器缓存。接口不可用时保留页面中的发布快照。
+`server/release-feed.js` 为两个 Pages Functions 提供公共逻辑。CNB 默认走 `/api/releases/cnb`。GitHub 优先直连，限流或请求失败时尝试 `/api/releases/github`。如果边缘节点也无法读取 GitHub API，函数会从项目的 `releases.atom` 选择对应渠道的标签，读取该版本的 `SHA256SUMS.txt`。只在标签、文件名和摘要都相同时复用快照中的文件大小。加上 `?channel=beta` 可获取测试版。两个接口只读固定仓库的公开发布数据，支持 GET 和 HEAD，按来源、渠道缓存 180 秒；`?refresh=1` 跳过 Function 缓存，页面“重新同步”同时使用 `cache: no-store` 绕过浏览器缓存。接口不可用时保留页面中的发布快照。
 
 ## Cloudflare 发布
 

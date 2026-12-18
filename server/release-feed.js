@@ -1,3 +1,5 @@
+import { APK, compareVersions, releaseSnapshots } from '../src/lib/releases.js'
+
 const providers = {
   cnb: {
     stable: 'https://cnb.cool/WLudy/RolithaxLauncher/-/releases/latest',
@@ -13,9 +15,9 @@ const providers = {
 const limit = 1024 * 1024
 const TAG = /^v\d+(?:\.\d+){1,3}(?:-(?:Beta|Force))?$/
 
-async function readJson(response) {
+async function readText(response) {
   if (!response.ok) throw new Error('Upstream HTTP ' + response.status)
-  if (!response.body || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Invalid upstream content')
+  if (!response.body) throw new Error('Invalid upstream content')
   const reader = response.body.getReader()
   const decoder = new TextDecoder('utf-8', { fatal: true })
   let text = ''
@@ -28,7 +30,7 @@ async function readJson(response) {
       if (length > limit) throw new Error('Upstream response too large')
       text += decoder.decode(value, { stream: true })
     }
-    return JSON.parse(text + decoder.decode())
+    return text + decoder.decode()
   } finally {
     await reader.cancel().catch(() => {})
     reader.releaseLock()
@@ -44,6 +46,60 @@ function pickBetaRelease(list) {
   return candidates[0]
 }
 
+const githubRepo = 'https://github.com/WLudy1012/RolithaxLauncher'
+
+async function githubManifest(beta) {
+  const request = {
+    headers: { 'Accept-Encoding': 'gzip', 'User-Agent': 'RolithaxLauncher-website' },
+    signal: AbortSignal.timeout(4500),
+  }
+  const feed = await readText(await fetch(githubRepo + '/releases.atom', request))
+  const entries = []
+  for (const [, entry] of feed.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+    const link = entry.match(/<link\s[^>]*href="([^"]+)"/)?.[1]
+    const prefix = githubRepo + '/releases/tag/'
+    if (!link?.startsWith(prefix)) continue
+    const tag = link.slice(prefix.length)
+    if (!TAG.test(tag) || tag.endsWith('-Beta') !== beta) continue
+    const date = entry.match(/<updated>([^<]+)<\/updated>/)?.[1]
+    if (Number.isFinite(Date.parse(date))) entries.push({ tag, date })
+  }
+  if (!entries.length) throw new Error('No matching GitHub release')
+  const { tag, date } = entries.sort((a, b) => compareVersions(b.tag, a.tag))[0]
+  const manifest = await readText(await fetch(providers.github.probe(tag), request))
+  const previous = releaseSnapshots(beta ? 'beta' : 'stable').github
+  const assets = []
+  for (const line of manifest.split(/\r?\n/)) {
+    const match = /^([a-f0-9]{64}) \*? ?([\w.-]+)$/i.exec(line)
+    if (!match) continue
+    const [, digest, name] = match
+    const old = previous.assets[name]
+    const size = previous.tag === tag && old?.hash === digest ? old.size : null
+    assets.push({ name, size, digest })
+  }
+  if (!assets.some(asset => asset.name === APK.current)) throw new Error('Incomplete GitHub manifest')
+  assets.push({ name: 'SHA256SUMS.txt', size: new TextEncoder().encode(manifest).length })
+  return { tag_name: tag, published_at: date, prerelease: beta, assets }
+}
+
+async function upstreamRelease(source, beta) {
+  try {
+    const response = await fetch(providers[source][beta ? 'beta' : 'stable'], {
+      headers: { Accept: 'application/json', 'Accept-Encoding': 'gzip', 'User-Agent': 'RolithaxLauncher-website' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(source === 'github' ? (beta ? 4000 : 2000) : (beta ? 9000 : 7000)),
+    })
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+      throw new Error('Invalid release API response ' + response.status)
+    }
+    const payload = JSON.parse(await readText(response))
+    return beta ? pickBetaRelease(payload) : payload
+  } catch (error) {
+    if (source !== 'github') throw error
+    return githubManifest(beta)
+  }
+}
+
 async function getRelease({ request, waitUntil }, source) {
   const requestUrl = new URL(request.url)
   const beta = requestUrl.searchParams.get('channel') === 'beta'
@@ -56,13 +112,7 @@ async function getRelease({ request, waitUntil }, source) {
   if (cached) return cached
 
   try {
-    const upstream = await fetch(providers[source][beta ? 'beta' : 'stable'], {
-      headers: { Accept: 'application/json', 'Accept-Encoding': 'gzip', 'User-Agent': 'RolithaxLauncher-website' },
-      redirect: 'manual',
-      signal: AbortSignal.timeout(beta ? 9_000 : 7_000),
-    })
-    const payload = await readJson(upstream)
-    const release = beta ? pickBetaRelease(payload) : payload
+    const release = await upstreamRelease(source, beta)
     if (!TAG.test(release?.tag_name) || !Array.isArray(release.assets) || release.draft ||
         !!release.prerelease !== beta || release.tag_name.endsWith('-Beta') !== beta) {
       throw new Error('Invalid release')
