@@ -164,7 +164,7 @@ onBeforeUnmount(() => activeRequest?.abort())
             <p class="package-description">{{ item.description }}</p>
             <div class="package-source">
               <span>{{ PROVIDERS[item.source].name }} · {{ item.tag }}</span>
-              <span v-if="item.asset">{{ formatSize(item.asset.size) }}</span>
+              <span v-if="item.asset?.size">{{ formatSize(item.asset.size) }}</span>
             </div>
             <a v-if="item.asset" class="button button--primary package-link" :href="item.asset.url">
               <IconMark name="download" /> 下载 {{ item.name }}
@@ -188,7 +188,7 @@ onBeforeUnmount(() => activeRequest?.abort())
           </button>
         </div>
         <p class="source-message" v-if="statuses[source] === 'snapshot'">当前使用 {{ provider.name }} 的发布快照，可前往发布说明核对最新版本。</p>
-        <p class="source-message" v-if="!probing && !hasLatency">自动测速未成功，暂时使用默认 GitHub 来源；可稍后重新同步。</p>
+        <p class="source-message" v-if="!probing && !hasLatency">未能测得延迟，当前使用 {{ provider.name }}。可稍后重新同步。</p>
         <p class="source-message" v-if="releases.cnb.tag !== releases.github.tag">两个来源的版本不同，优先展示较新版本。各平台的实际来源和版本见下载按钮上方。</p>
       </div>
     </section>
@@ -206,7 +206,7 @@ onBeforeUnmount(() => activeRequest?.abort())
             <span class="runtime-filename">{{ asset.name }}</span>
             <AssetHash v-if="asset.hash" :key="asset.hash" :asset="asset" />
           </div>
-          <span class="runtime-size">{{ formatSize(asset.size) }}</span>
+          <span class="runtime-size">{{ asset.size ? formatSize(asset.size) : '' }}</span>
           <a :href="asset.url" :aria-label="'下载 ' + asset.name">下载 <span aria-hidden="true">↓</span></a>
         </li>
         <li v-if="checksumAsset" class="runtime-row">
