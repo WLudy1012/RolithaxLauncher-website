@@ -13,7 +13,9 @@ const releases = computed(() => snapshots[channel.value])
 const statuses = reactive({ cnb: 'snapshot', github: 'snapshot' })
 const latencies = ref({})
 const probing = ref(false)
-const source = computed(() => preferredSource(releases.value, fastestSource(latencies.value)))
+const fastest = computed(() => fastestSource(latencies.value))
+const hasLatency = computed(() => fastest.value !== null)
+const source = computed(() => preferredSource(releases.value, fastest.value))
 const release = computed(() => releases.value[source.value])
 const provider = computed(() => PROVIDERS[source.value])
 const updating = computed(() => probing.value || sources.some((key) => statuses[key] === 'loading'))
@@ -63,34 +65,41 @@ const statusLabels = {
 }
 
 let activeRequest
-async function refreshReleases() {
+async function refreshReleases(manual = false) {
   activeRequest?.abort()
   const request = new AbortController()
   activeRequest = request
   const { signal } = request
   const target = channel.value
   const records = snapshots[target]
-  latencies.value = {}
   probing.value = true
   try {
-    await Promise.all(sources.map(async (key) => {
-      statuses[key] = 'loading'
-      try {
-        const data = await fetchRelease(key, signal, window.location.href, target)
-        if (signal.aborted) return
-        if (compareVersions(data.tag, records[key].tag) >= 0) {
-          records[key] = data
-          statuses[key] = 'live'
-        } else {
-          statuses[key] = 'snapshot'
+    // 测速与元数据刷新并行；保留上一轮延迟结果直到新结果就绪，避免刷新/切渠道时闪回非最快源。
+    const probeTask = measureSources({ cnb: records.cnb.tag, github: records.github.tag }, signal)
+      .then(result => {
+        if (!signal.aborted) latencies.value = result
+      })
+      .catch(() => {
+        if (!signal.aborted) latencies.value = {}
+      })
+    await Promise.all([
+      ...sources.map(async (key) => {
+        statuses[key] = 'loading'
+        try {
+          const data = await fetchRelease(key, signal, window.location.href, target, manual)
+          if (signal.aborted) return
+          if (compareVersions(data.tag, records[key].tag) >= 0) {
+            records[key] = data
+            statuses[key] = 'live'
+          } else {
+            statuses[key] = 'snapshot'
+          }
+        } catch {
+          if (!signal.aborted) statuses[key] = 'snapshot'
         }
-      } catch {
-        if (!signal.aborted) statuses[key] = 'snapshot'
-      }
-    }))
-    if (signal.aborted) return
-    const result = await measureSources({ cnb: records.cnb.tag, github: records.github.tag }, signal)
-    if (!signal.aborted) latencies.value = result
+      }),
+      probeTask,
+    ])
   } finally {
     if (activeRequest === request) probing.value = false
   }
@@ -99,10 +108,14 @@ async function refreshReleases() {
 function selectChannel(value) {
   if (!channelKeys.includes(value) || value === channel.value) return
   channel.value = value
-  const url = new URL(window.location.href)
-  if (value === 'stable') url.searchParams.delete('channel')
-  else url.searchParams.set('channel', value)
-  window.history.replaceState(null, '', url)
+  try {
+    const url = new URL(window.location.href)
+    if (value === 'stable') url.searchParams.delete('channel')
+    else url.searchParams.set('channel', value)
+    window.history.replaceState(null, '', url)
+  } catch {
+    // 本地 file:// 预览或受限上下文：地址栏同步失败不应阻止渠道切换。
+  }
   refreshReleases()
 }
 
@@ -166,15 +179,16 @@ onBeforeUnmount(() => activeRequest?.abort())
         <div class="source-note">
           <div class="source-details">
             <span>下载源自动选择</span>
-            <span v-for="key in sources" :key="key" :class="{ winner: source === key }">
+            <span v-for="key in sources" :key="key" :class="{ winner: source === key && !probing && hasLatency }">
               {{ PROVIDERS[key].name }} {{ latencyLabel(key) }}
             </span>
           </div>
-          <button type="button" class="refresh-button" :disabled="updating" @click="refreshReleases">
+          <button type="button" class="refresh-button" :disabled="updating" @click="refreshReleases(true)">
             <IconMark name="refresh" :size="16" /> {{ updating ? '同步中…' : '重新同步' }}
           </button>
         </div>
         <p class="source-message" v-if="statuses[source] === 'snapshot'">当前使用 {{ provider.name }} 的发布快照，可前往发布说明核对最新版本。</p>
+        <p class="source-message" v-if="!probing && !hasLatency">自动测速未成功，暂时使用默认 GitHub 来源；可稍后重新同步。</p>
         <p class="source-message" v-if="releases.cnb.tag !== releases.github.tag">两个来源的版本不同，优先展示较新版本。各平台的实际来源和版本见下载按钮上方。</p>
       </div>
     </section>

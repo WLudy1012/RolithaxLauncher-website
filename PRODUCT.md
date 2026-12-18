@@ -8,7 +8,7 @@ Web
 
 ## Stack
 
-Vue 3 single-file components, Vite client and server builds, and build-time prerendering on Cloudflare Pages. Documents are rendered to static HTML at build time and hydrated by the same component tree in the browser; there is no runtime renderer. Only the public `/api/releases/cnb` and `/api/releases/github` metadata routes run Pages Functions. GitHub requests use the second route only when the direct API request fails.
+Vue 3 single-file components, Vite client and server builds, and build-time prerendering on Cloudflare Pages. Documents are rendered to static HTML at build time and hydrated by the same component tree in the browser; there is no runtime renderer. Only the public `/api/releases/cnb` and `/api/releases/github` metadata routes run Pages Functions; they also serve `?probe=1&tag=...` status-aware latency probes. GitHub requests use the second route only when the direct API request fails.
 
 ## Users
 

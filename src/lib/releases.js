@@ -209,6 +209,7 @@ async function fetchJson(url, signal, timeoutMs = 4000) {
   try {
     const response = await fetch(url, {
       headers: { Accept: 'application/json' },
+      cache: 'no-store',
       signal: request.signal,
     })
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
@@ -249,10 +250,11 @@ async function requestBetaRelease(signal) {
   }, 'github')
 }
 
-export async function fetchRelease(source, signal, pageUrl = window.location.href, channel = 'stable') {
+export async function fetchRelease(source, signal, pageUrl = window.location.href, channel = 'stable', refresh = false) {
   const beta = channel === 'beta'
   const endpoint = new URL('/api/releases/' + source, pageUrl)
   if (beta) endpoint.searchParams.set('channel', 'beta')
+  if (refresh) endpoint.searchParams.set('refresh', '1')
   if (source === 'github') {
     try {
       return await (beta ? requestBetaRelease(signal) : requestRelease(PROVIDERS.github.latest, source, signal))

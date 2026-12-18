@@ -11,10 +11,19 @@ const navButton = ref(null)
 const groupButton = ref(null)
 const dark = ref(false)
 
+function syncThemeColor(theme) {
+  const color = theme === 'dark' ? '#0d1522' : '#f5fbff'
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    meta.setAttribute('content', color)
+    meta.removeAttribute('media')
+  }
+}
+
 function toggleTheme() {
   dark.value = !dark.value
   const theme = dark.value ? 'dark' : 'light'
   document.documentElement.dataset.theme = theme
+  syncThemeColor(theme)
   try {
     localStorage.setItem('rolithax-theme', theme)
   } catch {}
@@ -29,6 +38,7 @@ function closeMenu() {
 }
 onMounted(() => {
   dark.value = document.documentElement.dataset.theme === 'dark'
+  syncThemeColor(dark.value ? 'dark' : 'light')
   document.addEventListener('pointerdown', dismiss)
   document.addEventListener('focusin', dismiss)
 })
@@ -65,10 +75,10 @@ onBeforeUnmount(() => {
         <button class="icon-button theme-toggle" type="button" @click="menu = ''; toggleTheme()" aria-label="切换明暗主题" :aria-pressed="dark">
           <IconMark :name="dark ? 'sun' : 'moon'" :size="21" />
         </button>
-        <a href="#community" ref="groupButton" class="group-toggle" :aria-controls="menu === 'group' ? 'qq-contact' : null"
-          :aria-expanded="menu === 'group'" @click.prevent="menu = menu === 'group' ? '' : 'group'">
+        <button ref="groupButton" type="button" class="group-toggle" :aria-controls="menu === 'group' ? 'qq-contact' : null"
+          :aria-expanded="menu === 'group'" @click="menu = menu === 'group' ? '' : 'group'">
           <IconMark name="chat" :size="19" /> QQ 群
-        </a>
+        </button>
         <div id="qq-contact" v-if="menu === 'group'" class="group-popup">
           <CommunityGroup />
         </div>

@@ -11,7 +11,7 @@ test('built pages contain complete content, metadata and hydration assets', asyn
     assert.match(html, /Rolithax/)
     assert.match(html, /Rolithax开发加beta群/)
     assert.match(html, /879067574/)
-    assert.match(html, /href="#community"/)
+    assert.match(html, /id="community"/)
     assert.doesNotMatch(html, /<!--app-html-->|<div id="app"[^>]*><\/div>/)
     assert.ok(html.includes(`rel="canonical" href="https://rolithax.wludy.xyz${path}"`))
     assert.match(html, /<script type="module"[^>]*src="[^"]*bundle\//)
@@ -129,4 +129,40 @@ test('share art, responsive illustrations and the Google verification file are p
   const verification = 'google308c54d9be376f92.html'
   assert.deepEqual(await readFile('dist/' + verification), await readFile('public/' + verification))
   assert.ok((await readFile('dist/_redirects', 'utf8')).includes('/' + verification + ' /google308c54d9be376f92 200'))
+})
+
+test('same-origin probe reports real upstream status and latency for latency-based routing', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(String(url))
+    return new Response('SHA256SUMS', { status: 200 })
+  })
+  const response = await github({
+    request: new Request('https://rolithax.wludy.xyz/api/releases/github?probe=1&tag=v1.9.2'),
+    waitUntil() {},
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  const payload = await response.json()
+  assert.equal(payload.ok, true)
+  assert.equal(payload.source, 'github')
+  assert.equal(payload.tag, 'v1.9.2')
+  assert.ok(payload.latencyMs >= 0)
+  assert.deepEqual(calls, ['https://github.com/WLudy1012/RolithaxLauncher/releases/download/v1.9.2/SHA256SUMS.txt'])
+})
+
+test('probe fails closed on upstream 403/404 and rejects unsafe tags', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('missing', { status: 404 }))
+  const failed = await onRequest({
+    request: new Request('https://rolithax.wludy.xyz/api/releases/cnb?probe=1&tag=v1.9.2'),
+    waitUntil() {},
+  })
+  assert.equal(failed.status, 502)
+  assert.equal((await failed.json()).ok, false)
+
+  const invalid = await onRequest({
+    request: new Request('https://rolithax.wludy.xyz/api/releases/cnb?probe=1&tag=../../etc/passwd'),
+    waitUntil() {},
+  })
+  assert.equal(invalid.status, 400)
 })

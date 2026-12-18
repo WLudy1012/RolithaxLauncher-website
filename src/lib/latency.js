@@ -1,9 +1,6 @@
 export const SOURCES = ['cnb', 'github']
 
-const PROBE = {
-  cnb: (tag) => `https://cnb.cool/WLudy/RolithaxLauncher/-/releases/download/${encodeURIComponent(tag)}/SHA256SUMS.txt`,
-  github: (tag) => `https://github.com/WLudy1012/RolithaxLauncher/releases/download/${encodeURIComponent(tag)}/SHA256SUMS.txt`,
-}
+const PROBE_BASE = typeof window !== 'undefined' ? window.location.origin : 'https://rolithax.wludy.xyz'
 
 function withTimeout(signal, timeoutMs) {
   const controller = new AbortController()
@@ -21,23 +18,26 @@ function withTimeout(signal, timeoutMs) {
 }
 
 /**
- * 测量某个下载源的真实延迟：请求该版本的小体积 SHA256SUMS.txt，
- * 覆盖 CDN 重定向链路。no-cors 只用于测时间，不读取内容，也不会被跨域响应拦截。
+ * 通过同源 Pages Function 探测某个下载源：服务端请求该版本的小体积 SHA256SUMS.txt，
+ * 返回真实 HTTP 状态与耗时。跨域 no-cors 的 opaque 响应无法区分 403/404 与成功，不能用于选源。
  */
-export async function probeLatency(source, tag, signal, timeoutMs = 4000) {
-  if (!PROBE[source] || !tag) return null
+export async function probeLatency(source, tag, signal, timeoutMs = 5000) {
+  if (!SOURCES.includes(source) || !tag) return null
   const request = withTimeout(signal, timeoutMs)
   try {
-    const started = performance.now()
-    const response = await fetch(PROBE[source](tag), {
-      mode: 'no-cors',
+    const url = new URL(`/api/releases/${source}`, PROBE_BASE)
+    url.searchParams.set('probe', '1')
+    url.searchParams.set('tag', tag)
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
       cache: 'no-store',
-      redirect: 'follow',
       signal: request.signal,
     })
-    if (response.type !== 'opaque' && !response.ok) return null
-    const elapsed = performance.now() - started
-    return Number.isFinite(elapsed) && elapsed >= 0 ? Math.round(elapsed) : null
+    if (!response.ok) return null
+    const result = await response.json()
+    if (!result?.ok || typeof result.latencyMs !== 'number' || !Number.isFinite(result.latencyMs) || result.latencyMs < 0)
+      return null
+    return Math.round(result.latencyMs)
   } catch {
     return null
   } finally {
