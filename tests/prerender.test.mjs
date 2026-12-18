@@ -2,17 +2,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { access, readFile } from 'node:fs/promises'
 import { onRequest } from '../functions/api/releases/cnb.js'
+import { onRequest as github } from '../functions/api/releases/github.js'
 
 test('built pages contain complete content, metadata and hydration assets', async () => {
   for (const [file, path] of [['index', '/'], ['download', '/download']]) {
     const html = await readFile(`dist/${file}.html`, 'utf8')
     assert.match(html, /<h1[^>]*>/)
     assert.match(html, /Rolithax/)
+    assert.match(html, /Rolithax开发加beta群/)
+    assert.match(html, /879067574/)
+    assert.match(html, /id="community"/)
     assert.doesNotMatch(html, /<!--app-html-->|<div id="app"[^>]*><\/div>/)
     assert.ok(html.includes(`rel="canonical" href="https://rolithax.wludy.xyz${path}"`))
     assert.match(html, /<script type="module"[^>]*src="[^"]*bundle\//)
     if (file === 'index') {
       assert.match(html, /你可能想问/)
+      for (const title of ['MSLX Daemon', 'MCSL Future', 'MCSManager 10', 'Pterodactyl', 'Rolithax Schema']) {
+        assert.ok(html.includes(title))
+      }
       assert.match(html, /Android/)
       assert.match(html, /Windows/)
     } else {
@@ -28,7 +35,7 @@ test('built pages contain complete content, metadata and hydration assets', asyn
 
 test('only the release API can invoke a Function; no runtime renderer is published', async () => {
   const routes = JSON.parse(await readFile('dist/_routes.json', 'utf8'))
-  assert.deepEqual(routes.include, ['/api/releases/cnb'])
+  assert.deepEqual(routes.include, ['/api/releases/cnb', '/api/releases/github'])
   assert.deepEqual(routes.exclude, [])
   await assert.rejects(access('dist/_worker.js'), { code: 'ENOENT' })
   await assert.rejects(access('dist/render.js'), { code: 'ENOENT' })
@@ -81,4 +88,81 @@ test('release API serves the newest beta from the CNB release list', async (t) =
   assert.equal(payload.tag_name, 'v1.9.1-Beta')
   assert.equal(payload.prerelease, true)
   assert.equal(payload.assets[0].hash_value, 'b'.repeat(64))
+})
+
+test('GitHub fallback uses fixed endpoints, forwards hashes, and separates cache keys', async (t) => {
+  const storage = new Map()
+  const calls = []
+  const previous = globalThis.caches
+  globalThis.caches = { default: {
+    match: async key => storage.get(key.url)?.clone(),
+    put: async (key, response) => storage.set(key.url, response),
+  } }
+  t.after(() => { globalThis.caches = previous })
+  const asset = { name: 'RolithaxLauncher.apk', digest: 'sha256:' + 'b'.repeat(64) }
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url)
+    const stable = {tag_name: 'v1.9.2', prerelease: false, assets: [asset]}
+    const beta = {tag_name: 'v1.9.3-Beta', prerelease: true, assets: [asset]}
+    return Response.json(url.endsWith('/latest') ? stable : [stable, beta])
+  })
+  const run = (query, method = 'GET') => github({
+    request: new Request('https://rolithax.wludy.xyz/api/releases/github' + query, {method}),
+    waitUntil() {},
+  })
+  assert.equal((await run('', 'POST')).status, 405)
+  assert.equal((await (await run('?upstream=other')).json()).tag_name, 'v1.9.2')
+  const beta = await (await run('?channel=beta')).json()
+  assert.equal(beta.tag_name, 'v1.9.3-Beta')
+  assert.equal(beta.assets[0].digest, asset.digest)
+  assert.equal(await (await run('', 'HEAD')).text(), '')
+  assert.deepEqual(calls, [
+    'https://api.github.com/repos/WLudy1012/RolithaxLauncher/releases/latest',
+    'https://api.github.com/repos/WLudy1012/RolithaxLauncher/releases?per_page=20',
+  ])
+})
+
+test('share art, responsive illustrations and the Google verification file are published', async () => {
+  for (const name of ['rolithax-share.png', 'island.webp', 'island-small.webp', 'space-grotesk.woff2']) {
+    await access('dist/assets/' + name)
+  }
+  const verification = 'google308c54d9be376f92.html'
+  assert.deepEqual(await readFile('dist/' + verification), await readFile('public/' + verification))
+  assert.ok((await readFile('dist/_redirects', 'utf8')).includes('/' + verification + ' /google308c54d9be376f92 200'))
+})
+
+test('same-origin probe reports real upstream status and latency for latency-based routing', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(String(url))
+    return new Response('SHA256SUMS', { status: 200 })
+  })
+  const response = await github({
+    request: new Request('https://rolithax.wludy.xyz/api/releases/github?probe=1&tag=v1.9.2'),
+    waitUntil() {},
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  const payload = await response.json()
+  assert.equal(payload.ok, true)
+  assert.equal(payload.source, 'github')
+  assert.equal(payload.tag, 'v1.9.2')
+  assert.ok(payload.latencyMs >= 0)
+  assert.deepEqual(calls, ['https://github.com/WLudy1012/RolithaxLauncher/releases/download/v1.9.2/SHA256SUMS.txt'])
+})
+
+test('probe fails closed on upstream 403/404 and rejects unsafe tags', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('missing', { status: 404 }))
+  const failed = await onRequest({
+    request: new Request('https://rolithax.wludy.xyz/api/releases/cnb?probe=1&tag=v1.9.2'),
+    waitUntil() {},
+  })
+  assert.equal(failed.status, 502)
+  assert.equal((await failed.json()).ok, false)
+
+  const invalid = await onRequest({
+    request: new Request('https://rolithax.wludy.xyz/api/releases/cnb?probe=1&tag=../../etc/passwd'),
+    waitUntil() {},
+  })
+  assert.equal(invalid.status, 400)
 })

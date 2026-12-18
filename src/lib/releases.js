@@ -180,11 +180,12 @@ export function compareVersions(first, second) {
 }
 
 /** 选择要展示的来源；任一渠道缺少数据时使用另一渠道，避免空白下载页。 */
-export function preferredSource(releases) {
+export function preferredSource(releases, fastest) {
   const cnb = releases?.cnb?.tag
   const github = releases?.github?.tag
   if (!cnb) return 'github'
   if (!github) return 'cnb'
+  if (cnb === github && Object.hasOwn(PROVIDERS, fastest)) return fastest
   return compareVersions(cnb, github) > 0 ? 'cnb' : 'github'
 }
 
@@ -208,6 +209,7 @@ async function fetchJson(url, signal, timeoutMs = 4000) {
   try {
     const response = await fetch(url, {
       headers: { Accept: 'application/json' },
+      cache: 'no-store',
       signal: request.signal,
     })
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
@@ -220,7 +222,13 @@ async function fetchJson(url, signal, timeoutMs = 4000) {
 }
 
 async function requestRelease(url, source, signal) {
-  return normalizeRelease(await fetchJson(url.toString(), signal), source)
+  const isBeta = new URL(url).searchParams.get('channel') === 'beta'
+  const timeout = url instanceof URL ? (isBeta ? 9500 : 7500) : 4000
+  const payload = await fetchJson(url.toString(), signal, timeout)
+  if (isBeta !== !!payload.prerelease || isBeta !== /-Beta$/.test(payload.tag_name)) {
+    throw new Error('Unexpected release channel')
+  }
+  return normalizeRelease(payload, source)
 }
 
 /** GitHub 的 releases 列表里挑出最新的 Beta 版本。 */
@@ -229,7 +237,7 @@ async function requestBetaRelease(signal) {
   if (!Array.isArray(list)) throw new Error('Invalid public release list')
   const candidate = list
     .filter((item) => item && !item.draft && item.prerelease === true &&
-      typeof item.tag_name === 'string' && TAG.test(item.tag_name))
+      typeof item.tag_name === 'string' && TAG.test(item.tag_name) && item.tag_name.endsWith('-Beta'))
     .sort((first, second) => compareVersions(second.tag_name, first.tag_name))[0]
   if (!candidate) throw new Error('No beta release')
   return normalizeRelease({
@@ -242,22 +250,24 @@ async function requestBetaRelease(signal) {
   }, 'github')
 }
 
-/**
- * 读取指定渠道的最新发布数据。
- * 稳定版沿用 latest 接口；Beta 走 GitHub releases 列表与 CNB 的 releases 列表代理。
- */
-export async function fetchRelease(source, signal, pageUrl = window.location.href, channel = 'stable') {
-  if (channel === 'beta') {
-    if (source === 'github') return requestBetaRelease(signal)
-    return requestRelease(new URL('./api/releases/cnb?channel=beta', pageUrl), source, signal)
+export async function fetchRelease(source, signal, pageUrl = window.location.href, channel = 'stable', refresh = false) {
+  const beta = channel === 'beta'
+  const endpoint = new URL('/api/releases/' + source, pageUrl)
+  if (beta) endpoint.searchParams.set('channel', 'beta')
+  if (refresh) endpoint.searchParams.set('refresh', '1')
+  if (source === 'github') {
+    try {
+      return await (beta ? requestBetaRelease(signal) : requestRelease(PROVIDERS.github.latest, source, signal))
+    } catch (error) {
+      if (signal.aborted) throw error
+      return requestRelease(endpoint, source, signal)
+    }
   }
-  const direct = PROVIDERS[source].latest
-  if (source === 'github') return requestRelease(direct, source, signal)
   try {
-    return await requestRelease(new URL('./api/releases/cnb', pageUrl), source, signal)
+    return await requestRelease(endpoint, source, signal)
   } catch (error) {
-    if (signal.aborted) throw error
-    return requestRelease(direct, source, signal)
+    if (signal.aborted || beta) throw error
+    return requestRelease(PROVIDERS.cnb.latest, source, signal)
   }
 }
 

@@ -1,1 +1,1 @@
-{"version":1,"include":["/api/releases/cnb"],"exclude":[]}
+{"version":1,"include":["/api/releases/cnb","/api/releases/github"],"exclude":[]}

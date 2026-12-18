@@ -4,22 +4,35 @@ defineProps({ name: { type: String, required: true }, size: { type: Number, defa
 const paths = {
   arrow: 'M4 12h15m-6-6 6 6-6 6',
   external: 'M6 18 18 6M8 6h10v10',
-  down: 'M12 4v15m-6-6 6 6 6-6',
-  download: 'M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4',
-  server: 'M4 4h16v6H4zM4 14h16v6H4zM7 7h.01M7 17h.01M11 7h6m-6 10h6',
-  phone: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 15h2',
-  terminal: 'M4 5h16v14H4zM8 9l3 3-3 3m5 0h3',
-  folders: 'M3 6h7l2 2h9v11H3z',
+  chevron: 'M9 6l6 6-6 6',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  copy: 'M8 8h12v13H8zM4 16V3h12',
+  menu: 'M3 6h18M3 12h18M3 18h18',
+  close: 'M6 6l12 12M18 6 6 18',
+  moon: 'M20.8 13.6A9 9 0 0 1 10.4 3.2a9 9 0 1 0 10.4 10.4Z',
+  sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  chat: 'M21 11c0 4.4-4 8-9 8-1.2 0-2.4-.2-3.4-.6L4 21l1.1-5A7.5 7.5 0 0 1 3 11c0-4.4 4-8 9-8s9 3.6 9 8Zm-13 0h.1m3.9 0h.1m3.9 0h.1',
+  terminal: 'M3 4h18v16H3zM7 9l3 3-3 3m6 0h4',
   layers: 'm12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5',
-  link: 'M10 13a4 4 0 0 0 6 0l3-3a4 4 0 1 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2',
+  plus: 'M4 12h16M12 4v16',
   check: 'm5 12 4 4 10-10',
-  network: 'M12 4v5m0 5v6M5 12h14M9 9h6v6H9zM3 10h2v4H3zm16 0h2v4h-2z',
+  book: 'M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14',
+  pause: 'M9 5v14m6-14v14',
+  play: 'm6 4 13 8-13 8Z',
+  refresh: 'M20 5v6h-6m6 0a8 8 0 1 0-1.5 6',
+}
+
+const solid = {
+  github: 'M12 .7a11.5 11.5 0 0 0-3.63 22.41c.58.1.79-.25.79-.56v-2.2c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.02 1.75 2.69 1.24 3.35.95.1-.74.4-1.24.73-1.53-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.16 1.18a11.1 11.1 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.05.78 2.12v3.22c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .7Z',
+  windows: 'M2 4l8-1.1V11H2Zm9.5-1.3L22 1.3V11H11.5ZM2 12.5h8v8.6L2 20Zm9.5 0H22v10.2l-10.5-1.4Z',
+  android: 'M1 17.5a11 11 0 0 1 5.2-9L4.1 4.9c-.4-.7.6-1.3 1-.6l2.2 3.7A11 11 0 0 1 16.7 8l2.2-3.7c.4-.7 1.4-.1 1 .6l-2.1 3.6a11 11 0 0 1 5.2 9Zm5.6-4.1a1 1 0 1 0 2 0 1 1 0 0 0-2 0Zm8.8 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z',
+  linux: 'M12 1C8 1 7.7 4.5 7.6 7.8 7.5 10.8 4 12.4 4 17l-2 3c-.4.7 0 1.3 1 1.5L8 23c1 .3 2-.2 2.5-1h3c.5.8 1.5 1.3 2.5 1l5-1.5c1-.2 1.4-.8 1-1.5l-2-3c0-4.6-3.5-6.2-3.6-9.2C16.3 4.5 16 1 12 1Zm-2 4a.9 1.5 0 1 0 .1 3A.9 1.5 0 1 0 10 5Zm4 0a.9 1.5 0 1 0 .1 3A.9 1.5 0 1 0 14 5Zm-2 3-2.5 1.2 2.5 1.5 2.5-1.5Zm-2 3 2 1 2-1c2 2.4 3 4.5 2.3 6L14 20h-4l-2.3-3c-.7-1.5.3-3.6 2.3-6Z',
 }
 </script>
 
 <template>
-  <svg :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path :d="paths[name]" />
+  <svg :width="size" :height="size" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path v-if="solid[name]" :d="solid[name]" fill="currentColor" fill-rule="evenodd" />
+    <path v-else :d="paths[name]" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
   </svg>
 </template>
