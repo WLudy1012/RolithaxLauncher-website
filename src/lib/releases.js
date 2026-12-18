@@ -110,23 +110,23 @@ export function normalizeRelease(payload, source) {
 
 const stableSnapshots = {
   cnb: {
-    tag: 'v1.9.2',
-    publishedAt: '2026-12-13T03:05:18Z',
+    tag: 'v1.9.3',
+    publishedAt: '2026-12-18T19:37:55Z',
     assets: [
-      [APK.current, 14730718, '05457aa5a31f062e733ced29daf33fb84fc72495984dc06a756bf7f1baca24b0'],
+      ['RolithaxLauncher.apk', 14854350, 'dcb27214485a795073f3f4119068ad5f78e600ee4594ddf746aaae9d85b7c23e'],
       ...runtimes,
-      ['SHA256SUMS.txt', 761, '219532df079e06c434acfc677d837214adaef0818436d16166ce6931efb66d84'],
+      ['SHA256SUMS.txt', 761, '08c9135ea643201e2ee26323795756f4d272738dfbd2c544bcb56620eadd5f75'],
     ],
   },
   github: {
-    tag: 'v1.9.2',
-    publishedAt: '2026-12-13T03:02:31Z',
+    tag: 'v1.9.3',
+    publishedAt: '2026-12-18T19:34:29Z',
     assets: [
-      [APK.current, 14730718, 'ff422d77935f5a3d07cc4f85a1aaa9d9ce29e21a00f929ad6fb7103df170fffb'],
-      [DESKTOP.windows, 68455358, '9a90002ba5d5d903aec2b36b2c14f7750c3e7c5a3ddf5d92886586063a8779af'],
-      [DESKTOP.linux, 81330194, 'e92d9c07e64257502d3d54febd76fba03026f893a76968b58d94a050d1ad8514'],
+      ['RolithaxLauncher.apk', 14854350, '7f33eca1fe2a73f423667870039239127718e308cdb915db69549d43429c6142'],
+      ['RolithaxLauncher-Windows-x64-Setup.exe', 68539623, '1cfe5cc1a99c365adc47779a562193a895785d4ec287edc73dc2cfab39640618'],
+      ['RolithaxLauncher-Linux.tar.gz', 81752497, '523d1a48ad2f2739426cc84dd86160bd836695d5c4783e7060e5cdab40520964'],
       ...runtimes,
-      ['SHA256SUMS.txt', 962, '5f1cea99e9568bb8b95efa080ed4cc295e5ce363a7143f1e761dc43aa63720ff'],
+      ['SHA256SUMS.txt', 962, 'bd739cdf4576b1340a5a1fafa557dedde67884ce61f72f17bd78b31e939034c6'],
     ],
   },
 }

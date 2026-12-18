@@ -13,7 +13,7 @@ for (const channel of ['stable', 'beta']) {
   test('when the GitHub API is down, use the ' + channel + ' feed entry and its own hashes', async t => {
     const current = releaseSnapshots(channel).github
     const entry = (url) => '<entry><updated>2026-12-13T03:02:31Z</updated><link href="' + url + '"/></entry>'
-    const xml = '<feed>' + ['v1.8.2', 'v1.9.1-Beta', 'v1.9.2', 'v9.0/extra'].map(tag =>
+    const xml = '<feed>' + ['v1.8.2', 'v1.9.1-Beta', 'v1.9.2', 'v1.9.3', 'v9.0/extra'].map(tag =>
       entry(repo + '/releases/tag/' + tag)).join('') + entry('https://example.com/releases/tag/v9.9.9') + '</feed>'
     const apk = current.assets[APK.current]
     const calls = []
