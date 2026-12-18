@@ -34,3 +34,8 @@ test('probeLatency returns null for unknown providers or missing tags', async ()
   assert.equal(await probeLatency('unknown', 'v1', new AbortController().signal), null)
   assert.equal(await probeLatency('cnb', '', new AbortController().signal), null)
 })
+
+test('a visible HTTP error cannot win the speed test', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, {status: 404}))
+  assert.equal(await probeLatency('github', 'v1.9.2', new AbortController().signal), null)
+})

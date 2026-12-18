@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   compareVersions,
   normalizeRelease,
+  fetchRelease,
   preferredSource,
   releaseSnapshots,
 } from '../src/lib/releases.js'
@@ -60,4 +61,42 @@ test('beta versions order after older betas', () => {
   assert.ok(compareVersions('v1.9.1-Beta', 'v1.9.0-Beta') > 0)
   assert.ok(compareVersions('v1.9.1-Beta', 'v1.8.6') > 0)
   assert.equal(compareVersions('v1.9.1-Beta', 'v1.9.1-Beta'), 0)
+})
+
+test('prefer a newer version over speed, then use latency to break ties', () => {
+  const releases = releaseSnapshots()
+  assert.equal(preferredSource(releases, 'cnb'), 'cnb')
+  releases.github.tag = 'v1.9.9'
+  assert.equal(preferredSource(releases, 'cnb'), 'github')
+  releases.cnb.tag = 'v1.9.10'
+  assert.equal(preferredSource(releases, 'github'), 'cnb')
+})
+
+test('a rate-limited browser falls back to the matching channel on the same site', async t => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url)
+    if (url.startsWith('https://api.github.com')) return new Response(null, {status: 403})
+    return Response.json({
+      tag_name: 'v1.9.1-Beta', prerelease: true,
+      assets: [{name: 'RolithaxLauncher.apk', digest: 'sha256:' + 'a'.repeat(64)}],
+    })
+  })
+  const signal = new AbortController().signal
+  const page = 'https://rolithax.wludy.xyz/download?channel=beta#windows'
+  const beta = await fetchRelease('github', signal, page, 'beta')
+  assert.equal(calls.at(-1), 'https://rolithax.wludy.xyz/api/releases/github?channel=beta')
+  assert.equal(beta.tag, 'v1.9.1-Beta')
+  assert.equal(beta.assets['RolithaxLauncher.apk'].hash, 'a'.repeat(64))
+  await assert.rejects(fetchRelease('github', signal, page), /Unexpected release channel/)
+})
+
+test('channel changes cancel pending requests without retrying the wrong feed', async t => {
+  const controller = new AbortController()
+  const mock = t.mock.method(globalThis, 'fetch', async () => {
+    controller.abort()
+    throw new Error('aborted')
+  })
+  await assert.rejects(fetchRelease('github', controller.signal, 'https://rolithax.wludy.xyz/download'), /aborted/)
+  assert.equal(mock.mock.callCount(), 1)
 })

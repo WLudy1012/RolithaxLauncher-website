@@ -29,12 +29,13 @@ export async function probeLatency(source, tag, signal, timeoutMs = 4000) {
   const request = withTimeout(signal, timeoutMs)
   try {
     const started = performance.now()
-    await fetch(PROBE[source](tag), {
+    const response = await fetch(PROBE[source](tag), {
       mode: 'no-cors',
       cache: 'no-store',
       redirect: 'follow',
       signal: request.signal,
     })
+    if (response.type !== 'opaque' && !response.ok) return null
     const elapsed = performance.now() - started
     return Number.isFinite(elapsed) && elapsed >= 0 ? Math.round(elapsed) : null
   } catch {
@@ -44,18 +45,14 @@ export async function probeLatency(source, tag, signal, timeoutMs = 4000) {
   }
 }
 
-/**
- * 依次探测两个来源（交替进行，避免并发互相抢带宽），每个来源取多轮里的最快值。
- * 返回 { cnb, github }，失败的一侧为 null。
- */
 export async function measureSources(tags, signal, rounds = 2) {
   const samples = { cnb: [], github: [] }
   for (let round = 0; round < rounds; round++) {
-    for (const source of SOURCES) {
+    await Promise.all(SOURCES.map(async source => {
       const latency = await probeLatency(source, tags?.[source], signal)
       if (latency !== null) samples[source].push(latency)
-      if (signal.aborted) return { cnb: null, github: null }
-    }
+    }))
+    if (signal.aborted) return { cnb: null, github: null }
   }
   return {
     cnb: samples.cnb.length ? Math.min(...samples.cnb) : null,

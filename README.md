@@ -1,8 +1,10 @@
 # Rolithax Launcher 官网
 
-Vue 3 官网，支持明暗主题、手机布局与 Android / Windows / Linux 下载。首页采用居中的产品介绍、功能示意、Android 实机截图、连接流程和常见问题；下载页保留来源、版本与 SHA-256。
+Vue 3 官网，提供 Android、Windows 和 Linux 下载。首页可以切换 Android 实机截图、查看四种面板的连接方式，或在 Schema 示例里暂停和继续 Chunky 任务。示例仅在浏览器里切换状态，不会连接真实服务器。
 
-动效包括首屏分批入场、滚动渐入、桌面鼠标倾斜、截图交叉淡入淡出、卡片悬浮与菜单反馈。使用浏览器原生动画 API，不引入动画库；尊重 `prefers-reduced-motion`，键盘焦点进入时立即取消遮挡内容的入场动画。构建时生成完整正文，关闭 JavaScript 后也能阅读。
+顶栏和页脚都提供 QQ 群入口。群名「Rolithax开发加beta群」和群号 `879067574` 统一在 `src/links.js` 维护。剪贴板不可用时，页面会选中群号供手动复制。关闭 JavaScript 仍能从页脚找到群号。
+
+首页按屏幕宽度和像素密度加载浮岛插画。连接图标来自客户端的 `windows/Assets/Providers`，示例数据来自[官方 Chunky 面板](https://github.com/WLudy1012/rolithax-schema-plugins/tree/main/plugins/chunky)。西文字体 Space Grotesk 随站点提供，许可证见 `public/assets/space-grotesk-license.txt`。动效跟随系统减少动态效果偏好。
 
 ## 本地开发
 
@@ -16,7 +18,7 @@ npm test
 npm run dev:worker
 ```
 
-`dev` 用于 Vue 页面开发；`dev:worker` 在构建后启动本地 Cloudflare Pages 运行时，验证静态页面、重定向及 CNB 接口。`npm run preview` 可查看构建时生成的静态 HTML，但不模拟 Pages 路由与接口。
+`dev` 用于 Vue 页面开发；`dev:worker` 在构建后启动本地 Cloudflare Pages 运行时，验证静态页面、重定向和两个发布接口。`npm run preview` 可查看构建时生成的静态 HTML，但不模拟 Pages 路由与接口。
 
 ## 渲染与搜索引擎
 
@@ -32,17 +34,17 @@ Google Search Console 的站点验证文件为 `public/google308c54d9be376f92.ht
 
 ## 下载数据
 
-静态 HTML 展示仓库内已核对的公开发布快照，明确标记为「发布快照」。页面加载后同步 GitHub 与 CNB 的稳定版与 Beta 版本，并通过请求两个来源的小体积校验文件实测延迟，自动选择更快的下载源；无需手动切换来源。Beta 渠道单独标注为测试版本，正式使用引导用户切回稳定版。Java 运行时按需下载。更新静态正文需要重新构建发布。
+静态 HTML 展示已核对的稳定版快照。浏览器只同步当前渠道，`/download?channel=beta` 可直达测试版。切换渠道会取消之前的请求。先比较 GitHub 与 CNB 的版本，同版时通过小体积校验清单测速。某个平台缺少附件时，会从当前渠道的另一来源补齐。请核对下载按钮上方的来源和版本，以及该文件对应的 SHA-256。
 
-`/api/releases/cnb` 使用 `functions/api/releases/cnb.js`，由 Pages Functions 的文件路由提供。默认返回 CNB 最新稳定版；`?channel=beta` 时改为读取 CNB Releases 列表并选出最新预发布版本。仅访问固定上游，限制响应体积与请求时间，支持 GET / HEAD；其他方法返回 405。
+`server/release-feed.js` 为两个 Pages Functions 提供公共逻辑。CNB 默认走 `/api/releases/cnb`。GitHub 优先直连，限流或请求失败时尝试 `/api/releases/github`。加上 `?channel=beta` 可获取测试版。两个接口只读固定仓库的公开发布数据，支持 GET 和 HEAD，按来源、渠道缓存 180 秒。接口不可用时保留页面中的发布快照。
 
 ## Cloudflare 发布
 
 正式域名：[rolithax.wludy.xyz](https://rolithax.wludy.xyz)。Pages 项目：`mslx-android-website`。
 
-继续使用 Cloudflare 的 GitHub 集成：监听本仓库 `main`，执行 `npm run build`，发布 `dist/`。`wrangler.jsonc` 固定输出目录与兼容日期。发布目录不再包含 `_worker.js`，页面由 Pages 静态托管，只有 CNB 接口使用 Functions。
+继续使用 Cloudflare 的 GitHub 集成：监听本仓库 `main`，执行 `npm run build`，发布 `dist/`。`wrangler.jsonc` 固定输出目录与兼容日期。
 
-`public/_routes.json` 只包含 `/api/releases/cnb`。HTML、图片、脚本、robots.txt 和 sitemap.xml 均直接由 Pages 分发，不消耗 Workers 请求额度；CNB 接口请求仍计入 Workers / Pages Functions 额度。旧链接由 `_redirects` 处理，不调用 Function。
+`public/_routes.json` 只允许两个发布接口调用 Functions。HTML、图片、脚本、robots.txt 和 sitemap.xml 由 Pages 直接分发。旧链接由 `_redirects` 处理。
 
 上线后验证：
 
