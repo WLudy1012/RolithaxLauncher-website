@@ -15,53 +15,101 @@ test('fastestSource ignores unavailable or invalid samples', () => {
   assert.equal(fastestSource(null), null)
 })
 
-test('measureSources keeps one value per source and tolerates failures', async (t) => {
-  let calls = 0
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    calls += 1
-    if (String(url).includes('/api/releases/github')) throw new Error('network down')
-    return Response.json({ ok: true, latencyMs: 12 })
+function browser(t, load, supported = true) {
+  const links = []
+  const previous = globalThis.document
+  globalThis.document = {
+    createElement: type => ({
+      type,
+      relList: { supports: rel => supported && rel === 'prefetch' },
+      remove() { this.removed = true },
+    }),
+    head: {
+      append(link) {
+        links.push(link)
+        load(link)
+      },
+    },
+  }
+  t.after(() => { globalThis.document = previous })
+  return links
+}
+
+test('browser requests both mirrors directly and ignores fast failures', async t => {
+  const links = browser(t, link => {
+    if (link.href.startsWith('https://github.com/')) link.onerror()
+    else link.onload()
   })
-
-  const result = await measureSources({ cnb: 'v1.9.1-Beta', github: 'v1.9.1-Beta' }, new AbortController().signal, 1)
-
-  assert.equal(calls, 2)
-  assert.ok(typeof result.cnb === 'number' && result.cnb >= 0)
+  const signal = new AbortController().signal
+  const result = await measureSources({ cnb: 'v1.9.3', github: 'v1.9.3' }, signal)
+  assert.equal(fastestSource(result), 'cnb')
   assert.equal(result.github, null)
+  assert.equal(links.length, 3)
+  assert.equal(new Set(links.map(link => link.href)).size, 3)
+  assert.deepEqual(links.slice(0, 2).map(link => link.href.split('?')[0]), [
+    'https://cnb.cool/WLudy/RolithaxLauncher/-/releases/download/v1.9.3/SHA256SUMS.txt',
+    'https://github.com/WLudy1012/RolithaxLauncher/releases/download/v1.9.3/SHA256SUMS.txt',
+  ])
+  for (const link of links) {
+    assert.equal(link.type, 'link')
+    assert.equal(link.rel, 'prefetch')
+    assert.equal(link.referrerPolicy, 'no-referrer')
+    assert.equal(link.removed, true)
+    assert.equal(link.onload, null)
+  }
 })
 
-test('probeLatency returns null for unknown providers or missing tags', async () => {
-  assert.equal(await probeLatency('unknown', 'v1', new AbortController().signal), null)
-  assert.equal(await probeLatency('cnb', '', new AbortController().signal), null)
-})
-
-test('probeLatency uses the same-origin status-aware Function probe', async t => {
-  const calls = []
-  t.mock.method(globalThis, 'fetch', async url => {
-    calls.push(String(url))
-    return Response.json({ ok: true, source: 'cnb', tag: 'v1.9.2', latencyMs: 42 })
+test('timings come from the browser clock and average both samples', async t => {
+  let now = 500
+  t.mock.method(performance, 'now', () => now)
+  const delays = [320, 140]
+  browser(t, link => {
+    now += delays.shift()
+    link.onload()
   })
-  assert.equal(await probeLatency('cnb', 'v1.9.2', new AbortController().signal), 42)
-  const url = new URL(calls[0])
-  assert.equal(url.origin, 'https://rolithax.wludy.xyz')
-  assert.equal(url.pathname, '/api/releases/cnb')
-  assert.equal(url.searchParams.get('probe'), '1')
-  assert.equal(url.searchParams.get('tag'), 'v1.9.2')
+  const result = await measureSources({ cnb: 'v1.9.4-Beta' }, new AbortController().signal)
+  assert.deepEqual(result, { cnb: 230, github: null })
 })
 
-test('a visible HTTP error cannot win the speed test', async t => {
-  t.mock.method(globalThis, 'fetch', async () => new Response(null, {status: 404}))
-  assert.equal(await probeLatency('github', 'v1.9.2', new AbortController().signal), null)
+test('the first local sample is available before a slower source settles', async t => {
+  const links = browser(t, () => {})
+  const controller = new AbortController()
+  const samples = []
+  const pending = measureSources({ cnb: 'v1.9.3', github: 'v1.9.3' }, controller.signal,
+    (source, ms) => samples.push([source, ms]))
+  links[0].onload()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(samples.length, 1)
+  assert.equal(samples[0][0], 'cnb')
+  assert.ok(samples[0][1] >= 0)
+  controller.abort()
+  await pending
+  assert.equal(samples.length, 1)
 })
 
-test('an unsuccessful Function probe (including 403/404/502) cannot win', async t => {
-  let call = 0
-  t.mock.method(globalThis, 'fetch', async () => {
-    call += 1
-    return call === 1
-      ? Response.json({ ok: false, status: 404 }, { status: 502 })
-      : Response.json({ ok: false, status: 404 })
-  })
-  assert.equal(await probeLatency('github', 'v1.9.2', new AbortController().signal), null)
-  assert.equal(await probeLatency('cnb', 'v1.9.2', new AbortController().signal), null)
+test('timeouts and channel changes remove probes and discard incomplete measurements', async t => {
+  const links = browser(t, () => {})
+  const controller = new AbortController()
+  assert.equal(await probeLatency('github', 'v1.9.3', controller.signal, 5), null)
+  const pending = measureSources({ cnb: 'v1.9.3', github: 'v1.9.3' }, controller.signal)
+  controller.abort()
+  assert.deepEqual(await pending, { cnb: null, github: null })
+  assert.equal(links.length, 3)
+  assert.ok(links.every(link => link.removed))
+})
+
+test('unsupported browsers never substitute a server timing', async t => {
+  const links = browser(t, () => {}, false)
+  const signal = new AbortController().signal
+  assert.equal(await probeLatency('cnb', 'v1.9.3', signal), null)
+  assert.equal(links.length, 0)
+})
+
+test('unknown providers and invalid tags never start a request', async t => {
+  const links = browser(t, () => {})
+  const signal = new AbortController().signal
+  assert.equal(await probeLatency('unknown', 'v1.9.3', signal), null)
+  assert.equal(await probeLatency('cnb', '', signal), null)
+  assert.equal(await probeLatency('cnb', 'v1.9.3?other', signal), null)
+  assert.equal(links.length, 0)
 })

@@ -20,7 +20,9 @@ const latencies = ref({})
 const probing = ref(false)
 const fastest = computed(() => fastestSource(latencies.value))
 const hasLatency = computed(() => fastest.value !== null)
-const source = computed(() => preferredSource(releases.value, fastest.value))
+const chosen = ref('auto')
+const sameVersion = computed(() => releases.value.cnb.tag === releases.value.github.tag)
+const source = computed(() => preferredSource(releases.value, chosen.value === 'auto' ? fastest.value : chosen.value))
 const release = computed(() => releases.value[source.value])
 const provider = computed(() => PROVIDERS[source.value])
 const updating = computed(() => probing.value || syncing.value)
@@ -28,7 +30,7 @@ const status = computed(() => syncing.value ? 'loading' : release.value.live ? '
 const isBeta = computed(() => channel.value === 'beta')
 
 function latencyLabel(key) {
-  if (probing.value) return '测速中'
+  if (probing.value && latencies.value[key] == null) return '测速中'
   return latencies.value[key] == null ? '未测得' : latencies.value[key] + ' ms'
 }
 
@@ -81,9 +83,15 @@ async function probeSources() {
   probeRequest = new AbortController()
   const { signal } = probeRequest
   const { cnb, github } = releases.value
+  latencies.value = {}
   probing.value = true
   try {
-    const result = await measureSources({ cnb: cnb.tag, github: github.tag }, signal)
+    const result = await measureSources({
+      cnb: cnb.assets['SHA256SUMS.txt'] && cnb.tag,
+      github: github.assets['SHA256SUMS.txt'] && github.tag,
+    }, signal, (source, ms) => {
+      latencies.value[source] = ms
+    })
     if (!signal.aborted) latencies.value = result
   } finally {
     if (!signal.aborted) probing.value = false
@@ -120,7 +128,10 @@ async function refreshReleases(manual = false) {
   }
 }
 
-watch([channel, () => releases.value.cnb.tag, () => releases.value.github.tag], probeSources)
+watch([channel, () => releases.value.cnb.tag, () => releases.value.github.tag], () => {
+  if (!sameVersion.value) chosen.value = 'auto'
+  probeSources()
+})
 onMounted(() => {
   if (new URLSearchParams(window.location.search).get('channel') === 'beta') selectChannel('beta')
   refreshReleases()
@@ -182,19 +193,24 @@ onBeforeUnmount(() => {
           </article>
         </div>
         <div class="source-note">
-          <div class="source-details">
-            <span>下载源自动选择</span>
-            <span v-for="key in sources" :key="key" :class="{ winner: source === key && !probing && hasLatency }">
-              {{ PROVIDERS[key].name }} {{ latencyLabel(key) }}
-            </span>
+          <div class="source-details" role="group" aria-label="下载源">
+            <button type="button" :aria-pressed="chosen === 'auto'" @click="chosen = 'auto'">自动选择</button>
+            <button v-for="key in sources" :key="key" type="button" :disabled="!sameVersion"
+              :aria-pressed="chosen === key" @click="chosen = key">
+              {{ PROVIDERS[key].name }} <span>{{ latencyLabel(key) }}</span>
+            </button>
           </div>
           <button type="button" class="refresh-button" :disabled="updating" @click="refreshReleases(true)">
             <IconMark name="refresh" :size="16" /> {{ updating ? '同步中…' : '重新同步' }}
           </button>
         </div>
         <p class="source-message" v-if="status === 'snapshot'">当前使用 {{ provider.name }} 的发布快照，可前往发布说明核对最新版本。</p>
-        <p class="source-message" v-if="!probing && !hasLatency">未能测得延迟，当前使用 {{ provider.name }}。可稍后重新同步。</p>
-        <p class="source-message" v-if="releases.cnb.tag !== releases.github.tag">两个来源的版本不同，优先展示较新版本。各平台的实际来源和版本见下载按钮上方。</p>
+        <p v-if="!sameVersion" class="source-message">两个来源版本不同，优先使用较新的版本。各平台的实际来源见下载按钮上方。</p>
+        <p v-else class="source-message probe-note">
+          <template v-if="!probing && !hasLatency">本机未测得响应时间，可手动选择下载源。</template>
+          <template v-else>耗时由本机浏览器请求校验清单测得，仅供选源参考。</template>
+          当前使用 {{ provider.name }}，缺少的附件会从另一来源补齐。
+        </p>
       </div>
     </section>
 
@@ -307,9 +323,23 @@ h1 { font-size: clamp(2.2rem, 4vw, 3.3rem); margin-top: 8px }
 .package-link { min-height: 46px; font-size: .95rem; padding: 10px 12px }
 .package-filename { margin-top: 16px; overflow-wrap: anywhere }
 .source-note { margin-top: 24px; font-size: .85rem }
-.source-details { gap: 8px 18px }
-.source-details span { font-variant-numeric: tabular-nums }
-.winner { color: var(--accent); font-weight: 600 }
+.source-details {
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.source-details button {
+  padding: 7px 13px;
+  min-height: 36px;
+  font-weight: 600;
+  border-radius: 9px;
+}
+.source-details span { margin-left: 4px; font-weight: 400; font-variant-numeric: tabular-nums }
+.source-details button:hover:enabled { color: var(--accent) }
+.source-details button[aria-pressed="true"] { background: var(--raised); color: var(--accent); box-shadow: 0 2px 8px #15366412 }
+.source-details button:disabled { cursor: default }
 .refresh-button { gap: 6px; min-height: 36px }
 .refresh-button:hover:not(:disabled) { color: var(--accent) }
 .refresh-button:disabled { cursor: wait }
@@ -410,6 +440,10 @@ h1 { font-size: clamp(2.2rem, 4vw, 3.3rem); margin-top: 8px }
 @media (max-width: 560px) {
   .release-overview { display: grid; grid-template-columns: auto 1fr; justify-items: start }
   .release-overview a, .release-overview time { justify-self: end }
+  .source-details { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); align-items: stretch }
+  .source-details button { padding: 6px 3px }
+  .source-details span { display: block; margin-left: 0; font-size: .77rem }
+  .refresh-button { margin-left: auto }
   .package-filters { width: 100% }
   .package-filters label { flex: 1 }
   .package-card { padding: 18px }
@@ -418,5 +452,8 @@ h1 { font-size: clamp(2.2rem, 4vw, 3.3rem); margin-top: 8px }
 }
 @media (max-width: 370px) {
   .package-meta span { grid-area: 2/1/3/-1; justify-self: start }
+}
+@media (scripting: none) {
+  .source-note, .probe-note { display: none }
 }
 </style>

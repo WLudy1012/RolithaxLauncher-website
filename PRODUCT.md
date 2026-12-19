@@ -8,7 +8,7 @@ Web
 
 ## Stack
 
-Vue 3 single-file components, Vite client and server builds, and build-time prerendering on Cloudflare Pages. Documents are rendered to static HTML at build time and hydrated by the same component tree in the browser; there is no runtime renderer. Only the public `/api/releases/cnb` and `/api/releases/github` metadata routes run Pages Functions; they also serve `?probe=1&tag=...` status-aware latency probes. GitHub requests use the second route only when the direct API request fails.
+Vue 3 single-file components, Vite client and server builds, and build-time prerendering on Cloudflare Pages. Documents are rendered to static HTML at build time and hydrated by the same component tree in the browser; there is no runtime renderer. Only the public `/api/releases/cnb` and `/api/releases/github` metadata routes run Pages Functions; their optional `?probe=1&tag=...` endpoint reports edge diagnostics only. GitHub requests use the second route only when the direct API request fails.
 
 ## Users
 
@@ -31,7 +31,7 @@ Visitors can use either a phone or desktop browser. Legacy entry URLs redirect t
 - Android supports remote management and local Minecraft Java hosting.
 - Windows and Linux stable packages are for remote management.
 - Android and Windows can connect to MSLX, MCSL Future, MCSManager 10 and Pterodactyl. Linux uses MSLX.
-- The homepage and download page offer Beta only when it is ahead of stable across both mirrors. Old Beta links fall back to stable and preserve platform anchors. The newer version wins before measured latency is considered. Downloads retain their own source, version and checksum.
+- The homepage and download page offer Beta only when it is ahead of stable across both mirrors. Old Beta links fall back to stable and preserve platform anchors. Newer releases take priority. For equal versions, the browser times direct checksum downloads and visitors can override the automatic choice. Downloads retain their own source, version and checksum.
 - HarmonyOS NEXT HAP and device verification are pending.
 - Development screenshots are labeled as such.
 - The site works without WebGL and follows reduced-motion preferences.

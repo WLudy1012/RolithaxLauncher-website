@@ -138,7 +138,7 @@ test('share art, responsive illustrations and the Google verification file are p
   assert.ok((await readFile('dist/_redirects', 'utf8')).includes('/' + verification + ' /google308c54d9be376f92 200'))
 })
 
-test('same-origin probe reports real upstream status and latency for latency-based routing', async (t) => {
+test('edge diagnostics still report upstream status independently of browser selection', async (t) => {
   const calls = []
   t.mock.method(globalThis, 'fetch', async url => {
     calls.push(String(url))
