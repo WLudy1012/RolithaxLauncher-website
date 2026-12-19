@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { access, readFile } from 'node:fs/promises'
+import { betaAvailable, channelSnapshots } from '../src/lib/releases.js'
 import { onRequest } from '../functions/api/releases/cnb.js'
 import { onRequest as github } from '../functions/api/releases/github.js'
 
 test('built pages contain complete content, metadata and hydration assets', async () => {
+  const showBeta = betaAvailable(channelSnapshots())
   for (const [file, path] of [['index', '/'], ['download', '/download']]) {
     const html = await readFile(`dist/${file}.html`, 'utf8')
     assert.match(html, /<h1[^>]*>/)
@@ -16,6 +18,9 @@ test('built pages contain complete content, metadata and hydration assets', asyn
     assert.ok(html.includes(`rel="canonical" href="https://rolithax.wludy.xyz${path}"`))
     assert.match(html, /<script type="module"[^>]*src="[^"]*bundle\//)
     if (file === 'index') {
+      assert.match(html, /class="home-loader"/)
+      assert.equal(html.includes('href="/download?channel=beta"'), showBeta)
+      assert.equal(html.includes('查看 Beta 版'), showBeta)
       assert.match(html, /你可能想问/)
       for (const title of ['MSLX Daemon', 'MCSL Future', 'MCSManager 10', 'Pterodactyl', 'Rolithax Schema']) {
         assert.ok(html.includes(title))
@@ -26,8 +31,10 @@ test('built pages contain complete content, metadata and hydration assets', asyn
       assert.match(html, /RolithaxLauncher\.apk/)
       assert.match(html, /SHA-256/)
       assert.match(html, /发布快照/)
-      assert.match(html, /发布渠道/)
-      assert.match(html, /Beta/)
+      assert.doesNotMatch(html, /class="home-loader"/)
+      assert.equal(html.includes('发布渠道'), showBeta)
+      assert.equal(html.includes('name="release-channel" value="beta"'), showBeta)
+      assert.equal(html.includes('切换 Beta'), showBeta)
       assert.match(html, /自动选择/)
     }
   }
@@ -76,7 +83,7 @@ test('release API serves the newest beta from the CNB release list', async (t) =
   })
   t.mock.method(globalThis, 'fetch', async () => Response.json([
     release('v1.8.6', false, '2026-11-28T14:54:10Z'),
-    release('v1.9.0-Beta', true, '2026-12-13T00:20:38Z'),
+    release('v1.9.0-Beta', true, '2026-12-14T00:20:38Z'),
     release('v1.9.1-Beta', true, '2026-12-13T01:41:05Z'),
   ]))
   const response = await onRequest({

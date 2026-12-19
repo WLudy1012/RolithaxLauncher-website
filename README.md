@@ -4,7 +4,9 @@ Vue 3 官网，提供 Android、Windows 和 Linux 下载。首页可以切换 An
 
 顶栏和页脚都提供 QQ 群入口。群名「Rolithax开发加beta群」和群号 `879067574` 统一在 `src/links.js` 维护。剪贴板不可用时，页面会选中群号供手动复制。关闭 JavaScript 仍能从页脚找到群号。
 
-首页按屏幕宽度和像素密度加载浮岛插画。连接图标来自客户端的 `windows/Assets/Providers`，示例数据来自[官方 Chunky 面板](https://github.com/WLudy1012/rolithax-schema-plugins/tree/main/plugins/chunky)。西文字体 Space Grotesk 随站点提供，许可证见 `public/assets/space-grotesk-license.txt`。动效跟随系统减少动态效果偏好。
+首页按屏幕宽度和像素密度加载浮岛插画。连接图标来自客户端的 `windows/Assets/Providers`，示例数据来自[官方 Chunky 面板](https://github.com/WLudy1012/rolithax-schema-plugins/tree/main/plugins/chunky)。西文字体 Space Grotesk 随站点提供，许可证见 `public/assets/space-grotesk-license.txt`。
+
+首页的方块动画在首屏插图加载完成或失败时淡出，不等待版本同步。慢网下最多显示约 2.5 秒。滚动、点击或按键可立即跳过。关闭 JavaScript、偏好减少动态效果或直达页面锚点时跳过动画。
 
 ## 本地开发
 
@@ -34,7 +36,9 @@ Google Search Console 的站点验证文件为 `public/google308c54d9be376f92.ht
 
 ## 下载数据
 
-静态 HTML 展示已核对的稳定版快照。浏览器只同步当前渠道，`/download?channel=beta` 可直达测试版。切换渠道会取消之前的请求。先比较 GitHub 与 CNB 的版本，同版时通过同源 Function 的真实状态探测（`?probe=1&tag=...`，由服务端请求小体积 `SHA256SUMS.txt`）比较延迟并选择更快来源；测速失败时回退默认 GitHub 并在页面提示。某个平台缺少附件时，会从当前渠道的另一来源补齐。请核对下载按钮上方的来源和版本，以及该文件对应的 SHA-256。
+静态 HTML 使用已核对的发布快照。首页和下载页分别从 GitHub 与 CNB 选出最新的稳定版和 Beta，按版本号逐段比较。只有 Beta 版本更高时才显示测试版入口。同一版本正式发布后，旧的 `/download?channel=beta` 链接会自动切回稳定版，保留其他参数和平台锚点。下次发布更高版本的 Beta 后，页面同步时会恢复入口。
+
+首页通过同源接口同步版本。下载页在同一渠道内优先选用版本较新的源，同版时通过同源 Function（`?probe=1&tag=...`）请求小体积的 `SHA256SUMS.txt`，选择延迟较低的来源。测速失败时默认使用 GitHub 并在页面提示。缺少附件时会尝试从同一渠道的另一来源补齐，跳过已被稳定版取代的 Beta 包。下载前可核对来源、版本和 SHA-256。
 
 `server/release-feed.js` 为两个 Pages Functions 提供公共逻辑。CNB 默认走 `/api/releases/cnb`。GitHub 优先直连，限流或请求失败时尝试 `/api/releases/github`。如果边缘节点也无法读取 GitHub API，函数会从项目的 `releases.atom` 选择对应渠道的标签，读取该版本的 `SHA256SUMS.txt`。只在标签、文件名和摘要都相同时复用快照中的文件大小。加上 `?channel=beta` 可获取测试版。两个接口只读固定仓库的公开发布数据，支持 GET 和 HEAD，按来源、渠道缓存 180 秒；`?refresh=1` 跳过 Function 缓存，页面“重新同步”同时使用 `cache: no-store` 绕过浏览器缓存。接口不可用时保留页面中的发布快照。
 

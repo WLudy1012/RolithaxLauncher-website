@@ -231,30 +231,30 @@ async function requestRelease(url, source, signal) {
   return normalizeRelease(payload, source)
 }
 
-/** GitHub 的 releases 列表里挑出最新的 Beta 版本。 */
+export function pickBetaRelease(list) {
+  if (!Array.isArray(list)) throw new Error('Invalid release list')
+  const candidates = list.filter((item) => item && !item.draft && item.prerelease === true &&
+    typeof item.tag_name === 'string' && TAG.test(item.tag_name) && item.tag_name.endsWith('-Beta'))
+  if (!candidates.length) throw new Error('No beta release')
+  candidates.sort((first, second) => compareVersions(second.tag_name, first.tag_name))
+  return candidates[0]
+}
+
 async function requestBetaRelease(signal) {
   const list = await fetchJson(GITHUB_RELEASES, signal, 5000)
-  if (!Array.isArray(list)) throw new Error('Invalid public release list')
-  const candidate = list
-    .filter((item) => item && !item.draft && item.prerelease === true &&
-      typeof item.tag_name === 'string' && TAG.test(item.tag_name) && item.tag_name.endsWith('-Beta'))
-    .sort((first, second) => compareVersions(second.tag_name, first.tag_name))[0]
-  if (!candidate) throw new Error('No beta release')
-  return normalizeRelease({
-    tag_name: candidate.tag_name,
-    body: candidate.body,
-    published_at: candidate.published_at,
-    draft: false,
-    prerelease: true,
-    assets: candidate.assets,
-  }, 'github')
+  return normalizeRelease(pickBetaRelease(list), 'github')
+}
+
+function siteEndpoint(source, pageUrl, channel, refresh) {
+  const endpoint = new URL('/api/releases/' + source, pageUrl)
+  if (channel === 'beta') endpoint.searchParams.set('channel', 'beta')
+  if (refresh) endpoint.searchParams.set('refresh', '1')
+  return endpoint
 }
 
 export async function fetchRelease(source, signal, pageUrl = window.location.href, channel = 'stable', refresh = false) {
   const beta = channel === 'beta'
-  const endpoint = new URL('/api/releases/' + source, pageUrl)
-  if (beta) endpoint.searchParams.set('channel', 'beta')
-  if (refresh) endpoint.searchParams.set('refresh', '1')
+  const endpoint = siteEndpoint(source, pageUrl, channel, refresh)
   if (source === 'github') {
     try {
       return await (beta ? requestBetaRelease(signal) : requestRelease(PROVIDERS.github.latest, source, signal))
@@ -269,6 +269,41 @@ export async function fetchRelease(source, signal, pageUrl = window.location.hre
     if (signal.aborted || beta) throw error
     return requestRelease(PROVIDERS.cnb.latest, source, signal)
   }
+}
+
+export function channelSnapshots() {
+  return { stable: releaseSnapshots(), beta: releaseSnapshots('beta') }
+}
+
+export function latestRelease(records) {
+  return records[preferredSource(records)]
+}
+
+export function isNewerBeta(tag, stableTag) {
+  return !!tag && !!stableTag && tag.endsWith('-Beta') && compareVersions(tag, stableTag) > 0
+}
+
+export function betaAvailable({ stable, beta }) {
+  return isNewerBeta(latestRelease(beta)?.tag, latestRelease(stable)?.tag)
+}
+
+export async function syncChannels(current, signal, {
+  pageUrl = window.location.href, siteOnly = false, refresh = false,
+} = {}) {
+  const next = { stable: {}, beta: {} }
+  await Promise.all(Object.keys(CHANNELS).flatMap(channel =>
+    Object.keys(PROVIDERS).map(async source => {
+      const previous = current[channel][source]
+      const request = siteOnly
+        ? requestRelease(siteEndpoint(source, pageUrl, channel, refresh), source, signal)
+        : fetchRelease(source, signal, pageUrl, channel, refresh)
+      const release = await request.catch(() => null)
+      next[channel][source] = release && compareVersions(release.tag, previous.tag) >= 0
+        ? { ...release, live: true }
+        : { ...previous, live: false }
+    }),
+  ))
+  return next
 }
 
 export function formatSize(bytes) {

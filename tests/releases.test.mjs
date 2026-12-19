@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  betaAvailable,
+  channelSnapshots,
   compareVersions,
+  isNewerBeta,
+  syncChannels,
   normalizeRelease,
   fetchRelease,
   preferredSource,
@@ -99,4 +103,50 @@ test('channel changes cancel pending requests without retrying the wrong feed', 
   })
   await assert.rejects(fetchRelease('github', controller.signal, 'https://rolithax.wludy.xyz/download'), /aborted/)
   assert.equal(mock.mock.callCount(), 1)
+})
+
+test('only a Beta ahead of the latest stable release is offered', () => {
+  assert.equal(isNewerBeta('v1.9.9-Beta', 'v1.10.0'), false)
+  assert.equal(isNewerBeta('v1.10.0-Beta', 'v1.10'), false)
+  assert.equal(isNewerBeta('v1.10.0-Beta', 'v1.10.0-Force'), false)
+  assert.equal(isNewerBeta('v1.10.0-Beta', 'v1.9.9'), true)
+  assert.equal(isNewerBeta('v1.10.0.1-Beta', 'v1.10.0'), true)
+  assert.equal(isNewerBeta('v1.11.0', 'v1.10.0'), false)
+  assert.equal(betaAvailable({ stable: {}, beta: {} }), false)
+})
+
+test('both channels use the newest mirror even across outages and delayed mirror updates', async t => {
+  const tags = {
+    cnb: { stable: 'v2.1.0', beta: 'v2.3.0-Beta' },
+    github: { stable: 'v2.2.0', beta: 'v2.0.0-Beta' },
+  }
+  t.mock.method(globalThis, 'fetch', async url => {
+    const { origin, pathname, searchParams } = new URL(url)
+    if (origin !== 'https://rolithax.wludy.xyz') throw new Error('unexpected upstream')
+    const beta = searchParams.get('channel') === 'beta'
+    const tag = tags[pathname.split('/').at(-1)][beta ? 'beta' : 'stable']
+    if (!tag) throw new Error('offline')
+    return Response.json({
+      tag_name: tag, prerelease: beta, assets: [{ name: 'RolithaxLauncher.apk' }],
+    })
+  })
+  const signal = new AbortController().signal
+  const sync = records => syncChannels(records, signal, {
+    siteOnly: true, pageUrl: 'https://rolithax.wludy.xyz/',
+  })
+  const first = await sync(channelSnapshots())
+  assert.equal(betaAvailable(first), true)
+  tags.cnb.beta = null
+  tags.github.stable = 'v2.3.0'
+  const second = await sync(first)
+  assert.equal(second.beta.cnb.tag, 'v2.3.0-Beta')
+  assert.equal(second.beta.cnb.live, false)
+  assert.equal(betaAvailable(second), false)
+  tags.github.stable = 'v2.0.0'
+  tags.cnb.stable = null
+  const delayed = await sync(second)
+  assert.equal(delayed.stable.github.tag, 'v2.3.0')
+  assert.equal(betaAvailable(delayed), false)
+  tags.github.beta = 'v2.4.0-Beta'
+  assert.equal(betaAvailable(await sync(delayed)), true)
 })
