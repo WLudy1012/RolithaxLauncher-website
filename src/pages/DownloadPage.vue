@@ -1,6 +1,9 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { APK, CHANNELS, DESKTOP, DESKTOP_BUILDS, PROVIDERS, compareVersions, fetchRelease, formatSize, preferredSource, releaseSnapshots, runtimeVersion } from '../lib/releases.js'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import {
+  APK, CHANNELS, DESKTOP, DESKTOP_BUILDS, PROVIDERS,
+  betaAvailable, channelSnapshots, formatSize, isNewerBeta, latestRelease, preferredSource, runtimeVersion, syncChannels,
+} from '../lib/releases.js'
 import IconMark from '../components/IconMark.vue'
 import AssetHash from '../components/AssetHash.vue'
 import { fastestSource, measureSources } from '../lib/latency.js'
@@ -8,9 +11,11 @@ import { fastestSource, measureSources } from '../lib/latency.js'
 const sources = Object.keys(PROVIDERS)
 const channelKeys = Object.keys(CHANNELS)
 const channel = ref('stable')
-const snapshots = { stable: reactive(releaseSnapshots()), beta: reactive(releaseSnapshots('beta')) }
-const releases = computed(() => snapshots[channel.value])
-const statuses = reactive({ cnb: 'snapshot', github: 'snapshot' })
+const records = shallowRef(channelSnapshots())
+const showBeta = computed(() => betaAvailable(records.value))
+const stableTag = computed(() => latestRelease(records.value.stable).tag)
+const releases = computed(() => records.value[channel.value])
+const syncing = ref(false)
 const latencies = ref({})
 const probing = ref(false)
 const fastest = computed(() => fastestSource(latencies.value))
@@ -18,7 +23,8 @@ const hasLatency = computed(() => fastest.value !== null)
 const source = computed(() => preferredSource(releases.value, fastest.value))
 const release = computed(() => releases.value[source.value])
 const provider = computed(() => PROVIDERS[source.value])
-const updating = computed(() => probing.value || sources.some((key) => statuses[key] === 'loading'))
+const updating = computed(() => probing.value || syncing.value)
+const status = computed(() => syncing.value ? 'loading' : release.value.live ? 'live' : 'snapshot')
 const isBeta = computed(() => channel.value === 'beta')
 
 function latencyLabel(key) {
@@ -40,7 +46,10 @@ const packages = computed(() => {
     { id: 'linux', name: 'Linux', format: 'TAR.GZ / x64', filename: DESKTOP.linux, description: '包含 Java 运行时。解压后启动客户端，连接远端 MSLX Daemon。' },
   ]
   return [...android, ...desktop].map((item) => {
-    const fallback = sources.find((key) => releases.value[key]?.assets[item.filename])
+    const fallback = sources.find((key) => {
+      const record = releases.value[key]
+      return record.assets[item.filename] && (!isBeta.value || isNewerBeta(record.tag, stableTag.value))
+    })
     const origin = current.assets[item.filename] ? source.value : fallback || source.value
     const { tag, assets } = releases.value[origin]
     return { ...item, asset: assets[item.filename], tag, source: origin }
@@ -65,65 +74,61 @@ const statusLabels = {
 }
 
 let activeRequest
-async function refreshReleases(manual = false) {
-  activeRequest?.abort()
-  const request = new AbortController()
-  activeRequest = request
-  const { signal } = request
-  const target = channel.value
-  const records = snapshots[target]
+let probeRequest
+
+async function probeSources() {
+  probeRequest?.abort()
+  probeRequest = new AbortController()
+  const { signal } = probeRequest
+  const { cnb, github } = releases.value
   probing.value = true
   try {
-    // 测速与元数据刷新并行；保留上一轮延迟结果直到新结果就绪，避免刷新/切渠道时闪回非最快源。
-    const probeTask = measureSources({ cnb: records.cnb.tag, github: records.github.tag }, signal)
-      .then(result => {
-        if (!signal.aborted) latencies.value = result
-      })
-      .catch(() => {
-        if (!signal.aborted) latencies.value = {}
-      })
-    await Promise.all([
-      ...sources.map(async (key) => {
-        statuses[key] = 'loading'
-        try {
-          const data = await fetchRelease(key, signal, window.location.href, target, manual)
-          if (signal.aborted) return
-          if (compareVersions(data.tag, records[key].tag) >= 0) {
-            records[key] = data
-            statuses[key] = 'live'
-          } else {
-            statuses[key] = 'snapshot'
-          }
-        } catch {
-          if (!signal.aborted) statuses[key] = 'snapshot'
-        }
-      }),
-      probeTask,
-    ])
+    const result = await measureSources({ cnb: cnb.tag, github: github.tag }, signal)
+    if (!signal.aborted) latencies.value = result
   } finally {
-    if (activeRequest === request) probing.value = false
+    if (!signal.aborted) probing.value = false
   }
 }
 
 function selectChannel(value) {
-  if (!channelKeys.includes(value) || value === channel.value) return
+  if (!channelKeys.includes(value) || (value === 'beta' && !showBeta.value)) return
   channel.value = value
-  try {
-    const url = new URL(window.location.href)
-    if (value === 'stable') url.searchParams.delete('channel')
-    else url.searchParams.set('channel', value)
-    window.history.replaceState(null, '', url)
-  } catch {
-    // 本地 file:// 预览或受限上下文：地址栏同步失败不应阻止渠道切换。
+  const url = new URL(window.location.href)
+  if (value === 'stable') url.searchParams.delete('channel')
+  else url.searchParams.set('channel', value)
+  if (url.href !== window.location.href) {
+    try {
+      window.history.replaceState(window.history.state, '', url)
+    } catch {}
   }
-  refreshReleases()
 }
 
+async function refreshReleases(manual = false) {
+  activeRequest?.abort()
+  activeRequest = new AbortController()
+  const { signal } = activeRequest
+  syncing.value = true
+  probeSources()
+  try {
+    const next = await syncChannels(records.value, signal, { refresh: manual })
+    if (signal.aborted) return
+    records.value = next
+    const requested = new URLSearchParams(window.location.search).get('channel')
+    if (requested === 'beta' || channel.value === 'beta') selectChannel(showBeta.value ? 'beta' : 'stable')
+  } finally {
+    if (!signal.aborted) syncing.value = false
+  }
+}
+
+watch([channel, () => releases.value.cnb.tag, () => releases.value.github.tag], probeSources)
 onMounted(() => {
-  if (new URLSearchParams(window.location.search).get('channel') === 'beta') channel.value = 'beta'
+  if (new URLSearchParams(window.location.search).get('channel') === 'beta') selectChannel('beta')
   refreshReleases()
 })
-onBeforeUnmount(() => activeRequest?.abort())
+onBeforeUnmount(() => {
+  activeRequest?.abort()
+  probeRequest?.abort()
+})
 </script>
 
 <template>
@@ -135,7 +140,7 @@ onBeforeUnmount(() => activeRequest?.abort())
             <p class="eyebrow">Rolithax Launcher</p>
             <h1 id="download-heading">下载客户端</h1>
           </div>
-          <fieldset class="package-filters">
+          <fieldset v-if="showBeta" class="package-filters">
             <legend class="sr-only">发布渠道</legend>
             <label v-for="key in channelKeys" :key="key">
               <input class="sr-only" type="radio" name="release-channel" :value="key"
@@ -145,10 +150,10 @@ onBeforeUnmount(() => activeRequest?.abort())
           </fieldset>
         </div>
         <div class="release-overview" aria-live="polite">
-          <strong>{{ release.tag }}</strong>
-          <span class="static-channel">稳定版 · 启用 JavaScript 后可切换 Beta</span>
+          <strong><template v-if="!showBeta">稳定版 </template>{{ release.tag }}</strong>
+          <span v-if="showBeta" class="static-channel">稳定版 · 启用 JavaScript 后可切换 Beta</span>
           <time :datetime="release.publishedAt || null">{{ dateLabel }}</time>
-          <span>{{ provider.name }} · {{ statusLabels[statuses[source]] }}</span>
+          <span>{{ provider.name }} · {{ statusLabels[status] }}</span>
           <a class="text-link" :href="release.releaseUrl">发布说明 <IconMark name="external" :size="16" /></a>
         </div>
         <p v-if="isBeta" class="beta-note" role="note">
@@ -187,7 +192,7 @@ onBeforeUnmount(() => activeRequest?.abort())
             <IconMark name="refresh" :size="16" /> {{ updating ? '同步中…' : '重新同步' }}
           </button>
         </div>
-        <p class="source-message" v-if="statuses[source] === 'snapshot'">当前使用 {{ provider.name }} 的发布快照，可前往发布说明核对最新版本。</p>
+        <p class="source-message" v-if="status === 'snapshot'">当前使用 {{ provider.name }} 的发布快照，可前往发布说明核对最新版本。</p>
         <p class="source-message" v-if="!probing && !hasLatency">未能测得延迟，当前使用 {{ provider.name }}。可稍后重新同步。</p>
         <p class="source-message" v-if="releases.cnb.tag !== releases.github.tag">两个来源的版本不同，优先展示较新版本。各平台的实际来源和版本见下载按钮上方。</p>
       </div>

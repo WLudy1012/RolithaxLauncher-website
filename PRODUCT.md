@@ -31,7 +31,7 @@ Visitors can use either a phone or desktop browser. Legacy entry URLs redirect t
 - Android supports remote management and local Minecraft Java hosting.
 - Windows and Linux stable packages are for remote management.
 - Android and Windows can connect to MSLX, MCSL Future, MCSManager 10 and Pterodactyl. Linux uses MSLX.
-- The download page offers stable and beta channels. The newer version wins before measured latency is considered. Downloads retain their own source, version and checksum.
+- The homepage and download page offer Beta only when it is ahead of stable across both mirrors. Old Beta links fall back to stable and preserve platform anchors. The newer version wins before measured latency is considered. Downloads retain their own source, version and checksum.
 - HarmonyOS NEXT HAP and device verification are pending.
 - Development screenshots are labeled as such.
 - The site works without WebGL and follows reduced-motion preferences.

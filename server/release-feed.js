@@ -1,4 +1,4 @@
-import { APK, compareVersions, releaseSnapshots } from '../src/lib/releases.js'
+import { APK, compareVersions, pickBetaRelease, releaseSnapshots } from '../src/lib/releases.js'
 
 const providers = {
   cnb: {
@@ -35,15 +35,6 @@ async function readText(response) {
     await reader.cancel().catch(() => {})
     reader.releaseLock()
   }
-}
-
-function pickBetaRelease(list) {
-  if (!Array.isArray(list)) throw new Error('Invalid release list')
-  const candidates = list.filter((item) => item && !item.draft && item.prerelease === true &&
-    typeof item.tag_name === 'string' && TAG.test(item.tag_name) && item.tag_name.endsWith('-Beta'))
-  if (!candidates.length) throw new Error('No beta release')
-  candidates.sort((first, second) => (Date.parse(second.published_at) || 0) - (Date.parse(first.published_at) || 0))
-  return candidates[0]
 }
 
 const githubRepo = 'https://github.com/WLudy1012/RolithaxLauncher'

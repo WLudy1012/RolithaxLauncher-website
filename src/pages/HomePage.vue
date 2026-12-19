@@ -1,11 +1,33 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { assets, repository, plugin, sdk, catalog } from '../links'
-import { releaseSnapshots } from '../lib/releases'
+import { betaAvailable, channelSnapshots, latestRelease, syncChannels } from '../lib/releases'
+import HomeLoader from '../components/HomeLoader.vue'
 import IconMark from '../components/IconMark.vue'
 import ServerPreview from '../components/ServerPreview.vue'
 
-const stable = releaseSnapshots().github
+const island = ref(null)
+const heroReady = ref(false)
+const releases = shallowRef(channelSnapshots())
+const stable = computed(() => latestRelease(releases.value.stable))
+const showBeta = computed(() => betaAvailable(releases.value))
+
+let request
+async function checkReleases() {
+  request = new AbortController()
+  const { signal } = request
+  const data = await syncChannels(releases.value, signal, { siteOnly: true })
+  if (!signal.aborted) releases.value = data
+}
+
+onMounted(() => {
+  heroReady.value = island.value.complete
+  checkReleases()
+})
+onBeforeUnmount(() => {
+  request?.abort()
+})
+
 const platforms = [
   { id: 'android', name: 'Android', detail: 'Android 7.0+ · 本机开服与远端管理', format: 'APK' },
   { id: 'windows', name: 'Windows', detail: 'x64 · WinUI 3 远端管理客户端', format: 'EXE' },
@@ -34,6 +56,7 @@ const selected = ref(views[0])
 </script>
 
 <template>
+  <HomeLoader :ready="heroReady" />
   <section id="top" class="hero" aria-labelledby="home-title">
     <div class="sky" aria-hidden="true">
       <i v-for="n in 5" :key="n"></i>
@@ -60,7 +83,8 @@ const selected = ref(views[0])
         </nav>
       </div>
       <div class="showcase">
-        <img class="island" :src="assets + 'island.webp'" width="1362" height="1155"
+        <img ref="island" class="island" @load="heroReady = true" @error="heroReady = true"
+          :src="assets + 'island.webp'" width="1362" height="1155"
           :srcset="assets + 'island-small.webp 720w, ' + assets + 'island.webp 1362w'"
           sizes="(max-width: 760px) min(94vw, 410px), min(49vw, 646px)"
           fetchpriority="high" alt="草地方块浮岛上的小屋、服务器机架和瀑布" />
@@ -139,8 +163,9 @@ const selected = ref(views[0])
     <div class="feature-copy">
       <p class="eyebrow">下载中心</p>
       <h2>选择你的平台</h2>
-      <p>手机上开服，电脑上管理远端。<br />稳定版适合日常使用，想试试新功能可以下载 Beta。</p>
-      <a class="text-link" href="/download?channel=beta">查看 Beta 版 <IconMark name="arrow" /></a>
+      <p>手机上开服，电脑上管理远端。<br />按设备选择安装包，下载前可查看版本和校验值。</p>
+      <a v-if="showBeta" class="text-link" href="/download?channel=beta">查看 Beta 版 <IconMark name="arrow" /></a>
+      <a v-else class="text-link" href="/download">下载稳定版 <IconMark name="arrow" /></a>
     </div>
     <div class="platform-list">
       <a v-for="item in platforms" :key="item.id" :href="'/download#' + item.id">
