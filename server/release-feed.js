@@ -134,10 +134,7 @@ async function getRelease({ request, waitUntil }, source) {
   }
 }
 
-/**
- * 服务端测速：HEAD/GET 一个很小的 SHA256SUMS.txt，返回真实上游状态与耗时。
- * 浏览器 no-cors 探测无法区分 403/404 与成功，必须由同源 Function 做带状态码的探测。
- */
+// 仅用于诊断边缘节点到上游的连接。
 async function probeRelease(source, tag) {
   if (!TAG.test(tag)) {
     return Response.json({ ok: false, error: 'Invalid tag' }, { status: 400, headers: { 'Cache-Control': 'no-store' } })

@@ -1,4 +1,4 @@
-const TAG = /^v\d+(?:\.\d+){1,3}(?:-(?:Beta|Force))?$/
+export const TAG = /^v\d+(?:\.\d+){1,3}(?:-(?:Beta|Force))?$/
 const RUNTIME = /^jre(\d+)-[\w.-]+\.tar\.(?:xz|gz)$/i
 const SHA256 = /^[a-f0-9]{64}$/i
 const GITHUB_RELEASES = 'https://api.github.com/repos/WLudy1012/RolithaxLauncher/releases?per_page=20'
@@ -114,6 +114,8 @@ const stableSnapshots = {
     publishedAt: '2026-12-18T19:37:55Z',
     assets: [
       ['RolithaxLauncher.apk', 14854350, 'dcb27214485a795073f3f4119068ad5f78e600ee4594ddf746aaae9d85b7c23e'],
+      [DESKTOP.windows, 68539623, '1cfe5cc1a99c365adc47779a562193a895785d4ec287edc73dc2cfab39640618'],
+      [DESKTOP.linux, 81752497, '523d1a48ad2f2739426cc84dd86160bd836695d5c4783e7060e5cdab40520964'],
       ...runtimes,
       ['SHA256SUMS.txt', 761, '08c9135ea643201e2ee26323795756f4d272738dfbd2c544bcb56620eadd5f75'],
     ],
