@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs && node scripts/build-esa.mjs",
     "preview": "vite preview",
     "dev:worker": "wrangler pages dev dist",
     "pretest": "npm run build",
@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "6.0.10",
+    "esbuild": "0.28.2",
     "vite": "8.3.6",
     "wrangler": "4.158.0"
   }

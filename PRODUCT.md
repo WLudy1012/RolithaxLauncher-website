@@ -8,7 +8,7 @@ Web
 
 ## Stack
 
-Vue 3 single-file components, Vite client and server builds, and build-time prerendering on Cloudflare Pages. Documents are rendered to static HTML at build time and hydrated by the same component tree in the browser; there is no runtime renderer. Only the public `/api/releases/cnb` and `/api/releases/github` metadata routes run Pages Functions; their optional `?probe=1&tag=...` endpoint reports edge diagnostics only. GitHub requests use the second route only when the direct API request fails.
+Vue 3 single-file components, Vite client and server builds, and build-time prerendering. Documents are rendered to static HTML at build time and hydrated by the same component tree in the browser; there is no runtime renderer. The site is hosted on Aliyun ESA Functions & Pages (`rolithaxlauncher-website`): static assets are served directly from `dist`, while a single edge entry (`server/esa-entry.mjs`, bundled to `server/esa-entry.bundle.js`) handles the public `/api/releases/cnb` and `/api/releases/github` metadata routes, legacy redirects and the Google verification file for the paths listed in `esa.jsonc` `edgeFunctionFirst`; static-asset response headers are applied by ESA HTTP response-header rules. Cloudflare keeps only DNS. Their optional `?probe=1&tag=...` endpoint reports edge diagnostics only. GitHub requests use the second route only when the direct API request fails.
 
 ## Users
 
