@@ -42,7 +42,7 @@
   - `scripts/build.mjs`：Vite 客户端 + SSR 预渲染 → `dist/`（HTML、bundle、assets、404.html…）。
   - `scripts/build-esa.mjs`：读取 `dist/404.html` 生成 `server/esa-404.generated.js`；用 esbuild（devDependency `esbuild@0.28.2`）把 `server/esa-entry.mjs` + `release-feed.js` + `src/lib/releases.js` + 404 模块打成自包含 ESM `server/esa-entry.bundle.js`（约 18 KB）。两者随仓库提交，保证 `entry` 在构建前存在；构建时会重新生成。
 - **重要运行时事实（实测）**：ESA Pages 边缘函数的 `env` 只有 `waitUntil`，**没有 `env.Assets`**（`/__env` 临时诊断返回 `envKeys:["waitUntil"]`, `assetsType:"undefined"`）。首版按文档尝试 `edgeFunctionFirst: true` + `env.Assets.fetch()`，线上返回 `599 JsExecutionError: Cannot read properties of undefined (reading 'fetch')`；改为「仅动态/重定向路径优先执行函数，静态资源由 Pages 直接分发，函数不读静态资源」后正常。`edgeFunctionFirst` 用路径数组实现。
-- **`server/esa-entry.mjs`**：复用 `server/release-feed.js`（不改逻辑）；wrapper 的 180 秒内存缓存只用于 GET/HEAD 且非 probe/refresh（非 GET/HEAD 直接交给 `serveRelease` 返回 405，避免 POST 命中 GET 缓存）；`waitUntil` 传入 no-op。Google 验证内容内嵌（`google-site-verification: google308c54d9be376f92.html`）。
+- **`server/esa-entry.mjs`**：复用 `server/release-feed.js`（不改逻辑）；只有普通 GET 成功返回非空正文时才写入 180 秒内存缓存。HEAD 可读缓存且始终返回空正文。命中时以 `Age` 标明缓存年龄。probe 和 refresh 绕过缓存，其他方法返回 405；`waitUntil` 传入 no-op。Google 验证内容内嵌（`google-site-verification: google308c54d9be376f92.html`）。
 - **响应头规则**（ESA 站点 → HTTP 响应头修改；ESA Pages 不解析 Cloudflare 的 `_headers`/`_redirects`）：
 
   | ConfigId | 规则名 / 匹配 | 操作 |

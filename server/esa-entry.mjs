@@ -40,14 +40,17 @@ async function handleApi(request, source) {
   const key = source + (url.searchParams.get('channel') === 'beta' ? ':beta' : ':stable')
   if (!probe && !refresh) {
     const hit = apiCache.get(key)
-    if (hit && hit.expires > Date.now()) {
-      return new Response(request.method === 'HEAD' ? null : hit.body, { status: hit.status, headers: hit.headers })
+    const now = Date.now()
+    if (hit && hit.expires > now) {
+      const headers = new Headers(hit.headers)
+      headers.set('Age', String(Math.max(0, Math.floor((now + API_TTL_MS - hit.expires) / 1000))))
+      return new Response(request.method === 'HEAD' ? null : hit.body, { status: hit.status, headers })
     }
   }
   const response = await serveRelease({ request, waitUntil: (promise) => Promise.resolve(promise).catch(() => {}) }, source)
-  if (response.status === 200 && !probe && !refresh) {
+  if (request.method === 'GET' && response.status === 200 && !probe && !refresh) {
     const body = await response.clone().text()
-    apiCache.set(key, { body, status: 200, headers: [...response.headers], expires: Date.now() + API_TTL_MS })
+    if (body) apiCache.set(key, { body, status: 200, headers: [...response.headers], expires: Date.now() + API_TTL_MS })
     if (apiCache.size > 16) apiCache.delete(apiCache.keys().next().value)
   }
   return response
