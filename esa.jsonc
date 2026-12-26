@@ -1,0 +1,11 @@
+{
+  "name": "rolithaxlauncher-website",
+  "entry": "./server/esa-entry.bundle.js",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
+  "assets": {
+    "directory": "./dist",
+    "htmlHandling": "autoTrailingSlash"
+  },
+  "edgeFunctionFirst": true
+}

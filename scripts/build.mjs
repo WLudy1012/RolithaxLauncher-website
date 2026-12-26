@@ -40,4 +40,4 @@ for (const [name, page] of [['index', 'home'], ['download', 'download']]) {
   await writeFile(`dist/${name}.html`, html)
   if (page === 'home') await writeFile('dist/mobile.html', html)
 }
-console.log('Static HTML ready. Only the release API uses Pages Functions.')
+console.log('Static HTML ready. The release API is handled by the ESA edge entry (server/esa-entry.bundle.js).')
