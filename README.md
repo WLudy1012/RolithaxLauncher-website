@@ -51,13 +51,14 @@ Google Search Console 的站点验证文件为 `public/google308c54d9be376f92.ht
 正式域名：[rolithax.wludy.xyz](https://rolithax.wludy.xyz)。
 
 - **Pages 项目**：`rolithaxlauncher-website`（阿里云 ESA「函数和 Pages」，GitHub 集成监听本仓库 `main`，`npm install` + `npm run build`，Node 26.x；已绑定自定义域名 `rolithax.wludy.xyz`）。
-- **项目配置 `esa.jsonc`**：`entry: "./server/esa-entry.bundle.js"`、`assets.directory: "./dist"`、`htmlHandling: "autoTrailingSlash"`、`edgeFunctionFirst: true`、`installCommand: "npm install"`、`buildCommand: "npm run build"`。
-- **边缘函数入口**：`server/esa-entry.mjs`（由 `scripts/build-esa.mjs` 用 esbuild 打成自包含的 `server/esa-entry.bundle.js`，`npm run build` 会自动生成）：
+- **项目配置 `esa.jsonc`**：`entry: "./server/esa-entry.bundle.js"`、`assets.directory: "./dist"`、`htmlHandling: "autoTrailingSlash"`、`installCommand: "npm install"`、`buildCommand: "npm run build"`；`edgeFunctionFirst` 为路径数组（`/api/releases/*`、`/index.html`、`/mobile`、`/mobile.html`、`/download.html`、`/download/`、`/google308c54d9be376f92(.html)`）。其余路径由 ESA Pages 直接分发静态资源。
+- **边缘函数入口**：`server/esa-entry.mjs`（由 `scripts/build-esa.mjs` 用 esbuild 打成自包含的 `server/esa-entry.bundle.js`，并把 `dist/404.html` 生成为 `server/esa-404.generated.js`；`npm run build` 会自动生成）：
   - `/api/releases/cnb`、`/api/releases/github` 复用 `server/release-feed.js`（与原 Pages Functions 同一逻辑；180 秒内存缓存、`?refresh=1`、`?probe=1&tag=…`、GET/HEAD、POST 405）。
-  - 旧地址保持 308 重定向并保留 query：`/index.html` `/mobile` `/mobile.html` → `/`；`/download.html` `/download/` → `/download`；`/google308c54d9be376f92(.html)` 两个地址 200。
-  - 其余请求交给 `env.Assets.fetch()` 读取 `dist` 静态资源，并补齐原 `_headers`：首页/下载页 `X-Rolithax-Render: prerender`、`/bundle/*` immutable、HTML `public, max-age=0, must-revalidate`、安全头；未命中返回站点 `404.html` + 404 + `no-store`。
-- **DNS（Cloudflare 仅托管 DNS）**：`wludy.xyz` zone 的 `rolithax` 记录为 **CNAME → `rolithax.wludy.xyz.a2.initpp.com`，DNS only（灰云）**。ESA 站点 `rolithax.wludy.xyz`（SiteId 196141963556980，CNAME 接入，global）在绑定 Pages 自定义域名后自动生成 Edge Routine 记录。
-- **HTTPS**：ESA 免费证书（`ApplyCertificate`，HTTP-01）；验证文件放在 `public/.well-known/acme-challenge/`，随 Pages 构建发布。
+  - 旧地址保持 308 重定向并保留 query：`/index.html` `/mobile` `/mobile.html` → `/`；`/download.html` `/download/` → `/download`；`/google308c54d9be376f92(.html)` 两个地址 200（内嵌验证内容）。
+  - 注意：实测 ESA Pages 边缘函数的 `env` 只有 `waitUntil`，**没有 `env.Assets`**；因此函数不读取静态资源（`edgeFunctionFirst: true` + `env.Assets.fetch` 的方案会报 599 `JsExecutionError`，已弃用）。静态未命中由 Pages 默认 `404.html` 处理；函数只对命中上述路径的请求返回 404 页面/`no-store`。
+- **响应头**：ESA Pages 不解析 Cloudflare 的 `_headers`/`_redirects`；在 ESA 站点上配置了 5 条「HTTP 响应头修改」规则补齐原 `_headers` 等价：全局 `X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin`；`/`、`/download` 增加 `X-Rolithax-Render: prerender` 与 `Cache-Control: public, max-age=0, must-revalidate`；`/bundle/*` 为 `public, max-age=31536000, immutable`；`/assets/*` 为 `public, max-age=0, must-revalidate`。规则明细见部署文档。
+- **DNS（Cloudflare 仅托管 DNS）**：`wludy.xyz` zone 的 `rolithax` 记录已改为 **CNAME → `rolithax.wludy.xyz.a2.initpp.com`，DNS only（灰云）**（原 `mslx-android-website.pages.dev`，已代理）。ESA 站点 `rolithax.wludy.xyz`（SiteId 196141963556980，CNAME 接入，global）绑定 Pages 自定义域名后自动生成 Edge Routine 记录 `RecordId 196511984902256`。
+- **HTTPS**：ESA 免费证书（Let's Encrypt，`ApplyCertificate` HTTP-01）状态 **OK**，有效期 2026-12-26 → 2027-03-26；验证文件放在 `public/.well-known/acme-challenge/`，随 Pages 构建发布。
 - **详细步骤、验证与回滚/清理**：见 [`deploy/esa-pages.md`](deploy/esa-pages.md)。
 
 ### 旧 Cloudflare Pages（仅回滚保留）
