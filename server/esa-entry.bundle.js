@@ -330,6 +330,9 @@ async function serveRelease(context, source) {
   return method === "HEAD" ? new Response(null, response) : response;
 }
 
+// server/esa-404.generated.js
+var esa_404_generated_default = '<!doctype html>\r\n<html lang="zh-CN">\r\n  <head>\r\n    <meta charset="utf-8">\r\n    <meta name="viewport" content="width=device-width, initial-scale=1">\r\n    <meta name="robots" content="noindex">\r\n    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">\r\n    <title>\u9875\u9762\u4E0D\u5B58\u5728 \xB7 Rolithax Launcher</title>\r\n    <script src="/theme.js"></script>\r\n    <style>\r\n      body { display:grid; margin:0; place-items:center; min-height:100dvh; background:#eff7ff; color:#101f38; font-family:system-ui,sans-serif; text-align:center }\r\n      main { padding:32px 20px }\r\n      img { width:min(72vw,320px); height:auto }\r\n      h1 { font-size:clamp(1.6rem,4vw,2.3rem); margin-bottom:12px }\r\n      p { margin:0 0 28px; line-height:1.8 }\r\n      a { display:inline-block; padding:12px 16px; color:#165ddc; font-weight:600; text-decoration:none }\r\n      a:hover { text-decoration:underline }\r\n      a:last-child { color:#fff; background:#165ddc; border-radius:12px }\r\n      [data-theme=dark] body { color:#f0f6ff; background:#0d1522 }\r\n      [data-theme=dark] a:first-of-type { color:#8cbfff }\r\n    </style>\r\n  </head>\r\n  <body>\r\n    <main>\r\n      <img src="/assets/island-small.webp" width="720" height="611" alt="">\r\n      <h1>404 \xB7 \u9875\u9762\u4E0D\u5B58\u5728</h1>\r\n      <p>\u8BF7\u68C0\u67E5\u94FE\u63A5\uFF0C\u6216\u4ECE\u9996\u9875\u91CD\u65B0\u8FDB\u5165\u3002</p>\r\n      <a href="/">\u8FD4\u56DE\u9996\u9875</a> <a href="/download">\u4E0B\u8F7D Rolithax</a>\r\n    </main>\r\n  </body>\r\n</html>\r\n';
+
 // server/esa-entry.mjs
 var API = { "/api/releases/cnb": "cnb", "/api/releases/github": "github" };
 var REDIRECTS = /* @__PURE__ */ new Map([
@@ -341,15 +344,13 @@ var REDIRECTS = /* @__PURE__ */ new Map([
 ]);
 var GOOGLE_VERIFY = "/google308c54d9be376f92";
 var GOOGLE_VERIFY_FILE = "/google308c54d9be376f92.html";
+var GOOGLE_VERIFY_HTML = "google-site-verification: google308c54d9be376f92.html";
 var SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin"
 };
 var API_TTL_MS = 18e4;
 var apiCache = /* @__PURE__ */ new Map();
-function toResponse(body, init) {
-  return new Response(body, init);
-}
 async function handleApi(request, source) {
   const url = new URL(request.url);
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -362,7 +363,7 @@ async function handleApi(request, source) {
   if (!probe && !refresh) {
     const hit = apiCache.get(key);
     if (hit && hit.expires > Date.now()) {
-      return toResponse(request.method === "HEAD" ? null : hit.body, { status: hit.status, headers: hit.headers });
+      return new Response(request.method === "HEAD" ? null : hit.body, { status: hit.status, headers: hit.headers });
     }
   }
   const response = await serveRelease({ request, waitUntil: (promise) => Promise.resolve(promise).catch(() => {
@@ -374,61 +375,40 @@ async function handleApi(request, source) {
   }
   return response;
 }
-function addHeaders(response, extra) {
-  const headers = new Headers(response.headers);
-  for (const [name, value] of Object.entries(extra)) headers.set(name, value);
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-}
-async function handleAssets(request, env, url) {
-  let assetRequest = request;
-  const path = url.pathname;
-  if (path === GOOGLE_VERIFY || path === GOOGLE_VERIFY_FILE) {
-    assetRequest = new Request(new URL(GOOGLE_VERIFY_FILE, url.origin), { method: request.method === "HEAD" ? "HEAD" : "GET" });
-  }
-  const response = await env.Assets.fetch(assetRequest, { redirect: "manual" });
-  if (response.status === 404) {
-    const fallback = await env.Assets.fetch(new Request(new URL("/404.html", url.origin), { method: "GET" }));
-    const headers = new Headers(fallback.headers);
-    headers.set("Content-Type", "text/html; charset=utf-8");
-    headers.set("Cache-Control", "no-store");
-    for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
-    return new Response(request.method === "HEAD" ? null : fallback.body, { status: 404, headers });
-  }
-  const contentType = response.headers.get("content-type") || "";
-  const extra = { ...SECURITY_HEADERS };
-  if (response.status === 200) {
-    if (path === "/" || path === "/download") {
-      extra["X-Rolithax-Render"] = "prerender";
-      extra["Cache-Control"] = "public, max-age=0, must-revalidate";
-    } else if (contentType.includes("text/html")) {
-      extra["Cache-Control"] = "public, max-age=0, must-revalidate";
-    } else if (path.startsWith("/bundle/")) {
-      extra["Cache-Control"] = "public, max-age=31536000, immutable";
-    } else {
-      extra["Cache-Control"] = "public, max-age=0, must-revalidate";
+function notFound(request) {
+  return new Response(request.method === "HEAD" ? null : esa_404_generated_default, {
+    status: 404,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...SECURITY_HEADERS
     }
-  }
-  return addHeaders(response, extra);
+  });
 }
 var esa_entry_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/__env") {
-      return Response.json({
-        envType: typeof env,
-        envKeys: env ? Object.keys(env) : null,
-        assetsType: typeof env?.Assets,
-        envString: env ? JSON.stringify(env).slice(0, 400) : null,
-        globalKeys: Object.keys(globalThis).filter((key) => /asset|fetch|env/i.test(key))
-      });
-    }
-    const source = API[url.pathname];
+    const path = url.pathname;
+    const source = API[path];
     if (source) return handleApi(request, source);
-    const redirectTarget = REDIRECTS.get(url.pathname);
+    const redirectTarget = REDIRECTS.get(path);
     if (redirectTarget) {
       return new Response(null, { status: 308, headers: { Location: redirectTarget + url.search } });
     }
-    return handleAssets(request, env, url);
+    if (path === GOOGLE_VERIFY || path === GOOGLE_VERIFY_FILE) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      return new Response(request.method === "HEAD" ? null : GOOGLE_VERIFY_HTML, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          ...SECURITY_HEADERS
+        }
+      });
+    }
+    return notFound(request);
   }
 };
 export {
