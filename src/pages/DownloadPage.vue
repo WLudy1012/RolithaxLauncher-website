@@ -77,14 +77,28 @@ const statusLabels = {
 
 let activeRequest
 let probeRequest
+let lastProbe
+let probeTimer
+
+const probeTags = computed(() => sources.map(key => {
+  const record = releases.value[key]
+  return record.assets['SHA256SUMS.txt'] ? record.tag : ''
+}).join('|'))
+
+function scheduleProbe(force = false) {
+  if (!force && lastProbe === probeTags.value) return
+  clearTimeout(probeTimer)
+  probeRequest?.abort()
+  lastProbe = probeTags.value
+  latencies.value = {}
+  probing.value = true
+  probeTimer = setTimeout(probeSources, syncing.value ? 350 : 0)
+}
 
 async function probeSources() {
-  probeRequest?.abort()
   probeRequest = new AbortController()
   const { signal } = probeRequest
   const { cnb, github } = releases.value
-  latencies.value = {}
-  probing.value = true
   try {
     const result = await measureSources({
       cnb: cnb.assets['SHA256SUMS.txt'] && cnb.tag,
@@ -116,11 +130,16 @@ async function refreshReleases(manual = false) {
   activeRequest = new AbortController()
   const { signal } = activeRequest
   syncing.value = true
-  probeSources()
+  scheduleProbe(manual)
   try {
-    const next = await syncChannels(records.value, signal, { refresh: manual })
+    await syncChannels(records.value, signal, {
+      refresh: manual,
+      onUpdate(next) {
+        records.value = next
+        if (isBeta.value && !showBeta.value) channel.value = 'stable'
+      },
+    })
     if (signal.aborted) return
-    records.value = next
     const requested = new URLSearchParams(window.location.search).get('channel')
     if (requested === 'beta' || channel.value === 'beta') selectChannel(showBeta.value ? 'beta' : 'stable')
   } finally {
@@ -128,15 +147,16 @@ async function refreshReleases(manual = false) {
   }
 }
 
-watch([channel, () => releases.value.cnb.tag, () => releases.value.github.tag], () => {
+watch([channel, probeTags, sameVersion], () => {
   if (!sameVersion.value) chosen.value = 'auto'
-  probeSources()
+  scheduleProbe()
 })
 onMounted(() => {
   if (new URLSearchParams(window.location.search).get('channel') === 'beta') selectChannel('beta')
   refreshReleases()
 })
 onBeforeUnmount(() => {
+  clearTimeout(probeTimer)
   activeRequest?.abort()
   probeRequest?.abort()
 })

@@ -257,9 +257,9 @@ function siteEndpoint(source, pageUrl, channel, refresh) {
 export async function fetchRelease(source, signal, pageUrl = window.location.href, channel = 'stable', refresh = false) {
   const beta = channel === 'beta'
   const endpoint = siteEndpoint(source, pageUrl, channel, refresh)
-  if (source === 'github') {
+  if (source === 'github' && !beta) {
     try {
-      return await (beta ? requestBetaRelease(signal) : requestRelease(PROVIDERS.github.latest, source, signal))
+      return await requestRelease(PROVIDERS.github.latest, source, signal)
     } catch (error) {
       if (signal.aborted) throw error
       return requestRelease(endpoint, source, signal)
@@ -268,7 +268,9 @@ export async function fetchRelease(source, signal, pageUrl = window.location.hre
   try {
     return await requestRelease(endpoint, source, signal)
   } catch (error) {
-    if (signal.aborted || beta) throw error
+    if (signal.aborted) throw error
+    if (source === 'github') return requestBetaRelease(signal)
+    if (beta) throw error
     return requestRelease(PROVIDERS.cnb.latest, source, signal)
   }
 }
@@ -290,9 +292,10 @@ export function betaAvailable({ stable, beta }) {
 }
 
 export async function syncChannels(current, signal, {
-  pageUrl = window.location.href, siteOnly = false, refresh = false,
+  pageUrl = window.location.href, siteOnly = false, refresh = false, onUpdate,
 } = {}) {
-  const next = { stable: {}, beta: {} }
+  const next = { ...current }
+  let stablePending = Object.keys(PROVIDERS).length
   await Promise.all(Object.keys(CHANNELS).flatMap(channel =>
     Object.keys(PROVIDERS).map(async source => {
       const previous = current[channel][source]
@@ -300,9 +303,15 @@ export async function syncChannels(current, signal, {
         ? requestRelease(siteEndpoint(source, pageUrl, channel, refresh), source, signal)
         : fetchRelease(source, signal, pageUrl, channel, refresh)
       const release = await request.catch(() => null)
-      next[channel][source] = release && compareVersions(release.tag, previous.tag) >= 0
+      if (signal.aborted) return
+      const record = release && compareVersions(release.tag, previous.tag) >= 0
         ? { ...release, live: true }
         : { ...previous, live: false }
+      next[channel] = { ...next[channel], [source]: record }
+      if (channel === 'stable') stablePending--
+      if (channel === 'stable' || !stablePending) {
+        onUpdate?.({ stable: next.stable, beta: stablePending ? current.beta : next.beta })
+      }
     }),
   ))
   return next

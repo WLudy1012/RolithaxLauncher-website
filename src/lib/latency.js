@@ -8,7 +8,11 @@ export async function probeLatency(source, tag, signal, timeoutMs = 5000) {
 
   // no-cors fetch 会把跨域 404 也视为完成。用浏览器的预取事件判定小文件是否加载成功。
   const link = document.createElement('link')
-  if (!link.relList.supports?.('prefetch')) return null
+  try {
+    if (!link.relList?.supports?.('prefetch')) return null
+  } catch {
+    return null
+  }
   link.rel = 'prefetch'
   link.as = 'fetch'
   link.referrerPolicy = 'no-referrer'
@@ -30,7 +34,11 @@ export async function probeLatency(source, tag, signal, timeoutMs = 5000) {
     link.onerror = cancel
     const start = performance.now()
     link.onload = () => finish(Math.round(performance.now() - start))
-    document.head.append(link)
+    try {
+      document.head.append(link)
+    } catch {
+      cancel()
+    }
   })
 }
 

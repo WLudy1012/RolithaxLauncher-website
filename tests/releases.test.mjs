@@ -76,7 +76,7 @@ test('prefer a newer version over speed, then use latency to break ties', () => 
   assert.equal(preferredSource(releases, 'github'), 'cnb')
 })
 
-test('a rate-limited browser falls back to the matching channel on the same site', async t => {
+test('GitHub beta uses the compact same-site feed and rejects cross-channel results', async t => {
   const calls = []
   t.mock.method(globalThis, 'fetch', async url => {
     calls.push(url)
@@ -89,7 +89,7 @@ test('a rate-limited browser falls back to the matching channel on the same site
   const signal = new AbortController().signal
   const page = 'https://rolithax.wludy.xyz/download?channel=beta#windows'
   const beta = await fetchRelease('github', signal, page, 'beta')
-  assert.equal(calls.at(-1), 'https://rolithax.wludy.xyz/api/releases/github?channel=beta')
+  assert.deepEqual(calls, ['https://rolithax.wludy.xyz/api/releases/github?channel=beta'])
   assert.equal(beta.tag, 'v1.9.1-Beta')
   assert.equal(beta.assets['RolithaxLauncher.apk'].hash, 'a'.repeat(64))
   await assert.rejects(fetchRelease('github', signal, page), /Unexpected release channel/)
@@ -149,4 +149,61 @@ test('both channels use the newest mirror even across outages and delayed mirror
   assert.equal(betaAvailable(delayed), false)
   tags.github.beta = 'v2.4.0-Beta'
   assert.equal(betaAvailable(await sync(delayed)), true)
+})
+
+test('GitHub beta falls back to a direct request if the compact feed fails', async t => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url)
+    if (url.startsWith('https://rolithax.wludy.xyz/')) return new Response(null, { status: 502 })
+    return Response.json([{
+      tag_name: 'v2.1.0-Beta', prerelease: true, assets: [{ name: 'RolithaxLauncher.apk' }],
+    }])
+  })
+  const beta = await fetchRelease('github', new AbortController().signal, 'https://rolithax.wludy.xyz/', 'beta', true)
+  assert.equal(beta.tag, 'v2.1.0-Beta')
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0], 'https://rolithax.wludy.xyz/api/releases/github?channel=beta&refresh=1')
+  assert.equal(new URL(calls[1]).origin, 'https://api.github.com')
+})
+
+test('stable results render immediately while a slow beta is pending', async t => {
+  const delayed = Promise.withResolvers()
+  const firstStable = Promise.withResolvers()
+  const previous = channelSnapshots()
+  t.mock.method(globalThis, 'fetch', async url => {
+    const beta = new URL(url).searchParams.get('channel') === 'beta'
+    if (beta) await delayed.promise
+    return Response.json({
+      tag_name: beta ? 'v2.4.0-Beta' : 'v2.3.0', prerelease: beta,
+      assets: [{ name: 'RolithaxLauncher.apk' }],
+    })
+  })
+  const task = syncChannels(previous, new AbortController().signal, {
+    pageUrl: 'https://rolithax.wludy.xyz/', siteOnly: true, onUpdate: firstStable.resolve,
+  })
+  const preview = await firstStable.promise
+  assert.equal(preview.stable.cnb.tag, 'v2.3.0')
+  assert.equal(preview.beta, previous.beta)
+  assert.equal(betaAvailable(preview), false)
+  delayed.resolve()
+  const current = await task
+  assert.equal(betaAvailable(current), true)
+  assert.notEqual(current.stable, previous.stable)
+  assert.equal(betaAvailable(preview), false)
+})
+
+test('cancelled refresh cannot publish late results or replace the previous records', async t => {
+  const controller = new AbortController()
+  const previous = channelSnapshots()
+  let updates = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    controller.abort()
+    return Response.json({ tag_name: 'v9.0.0', assets: [{ name: 'RolithaxLauncher.apk' }] })
+  })
+  const result = await syncChannels(previous, controller.signal, {
+    pageUrl: 'https://rolithax.wludy.xyz/', siteOnly: true, onUpdate: () => updates++,
+  })
+  assert.equal(updates, 0)
+  assert.deepEqual(result, previous)
 })

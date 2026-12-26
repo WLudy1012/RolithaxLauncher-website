@@ -16,8 +16,10 @@ let request
 async function checkReleases() {
   request = new AbortController()
   const { signal } = request
-  const data = await syncChannels(releases.value, signal, { siteOnly: true })
-  if (!signal.aborted) releases.value = data
+  await syncChannels(releases.value, signal, {
+    siteOnly: true,
+    onUpdate: next => { releases.value = next },
+  })
 }
 
 onMounted(() => {

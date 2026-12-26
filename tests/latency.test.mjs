@@ -105,6 +105,17 @@ test('unsupported browsers never substitute a server timing', async t => {
   assert.equal(links.length, 0)
 })
 
+test('blocked prefetch never breaks source selection or leaks a probe', async t => {
+  const links = browser(t, link => {
+    if (link.href.startsWith('https://github.com/')) throw new Error('blocked')
+    link.onload()
+  })
+  const result = await measureSources({ cnb: 'v1.9.3', github: 'v1.9.3' }, new AbortController().signal)
+  assert.equal(fastestSource(result), 'cnb')
+  assert.equal(result.github, null)
+  assert.ok(links.every(link => link.removed && !link.onload && !link.onerror))
+})
+
 test('unknown providers and invalid tags never start a request', async t => {
   const links = browser(t, () => {})
   const signal = new AbortController().signal

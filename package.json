@@ -11,6 +11,7 @@
     "build": "node scripts/build.mjs",
     "preview": "vite preview",
     "dev:worker": "wrangler pages dev dist",
+    "pretest": "npm run build",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
