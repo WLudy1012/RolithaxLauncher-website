@@ -97,6 +97,15 @@ async function handleAssets(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    if (url.pathname === '/__env') {
+      return Response.json({
+        envType: typeof env,
+        envKeys: env ? Object.keys(env) : null,
+        assetsType: typeof env?.Assets,
+        envString: env ? JSON.stringify(env).slice(0, 400) : null,
+        globalKeys: Object.keys(globalThis).filter((key) => /asset|fetch|env/i.test(key)),
+      })
+    }
     const source = API[url.pathname]
     if (source) return handleApi(request, source)
 
