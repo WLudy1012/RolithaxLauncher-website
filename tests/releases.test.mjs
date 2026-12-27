@@ -15,8 +15,8 @@ import {
 test('stable and beta snapshots keep their own verified tags', () => {
   const stable = releaseSnapshots('stable')
   const beta = releaseSnapshots('beta')
-  assert.equal(stable.cnb.tag, 'v1.9.3')
-  assert.equal(stable.github.tag, 'v1.9.3')
+  assert.equal(stable.cnb.tag, 'v1.9.4')
+  assert.equal(stable.github.tag, 'v1.9.4')
   assert.equal(beta.cnb.tag, 'v1.9.1-Beta')
   assert.equal(beta.github.tag, 'v1.9.1-Beta')
   assert.ok(beta.cnb.assets['RolithaxLauncher.apk'].hash)

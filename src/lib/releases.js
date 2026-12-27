@@ -110,25 +110,25 @@ export function normalizeRelease(payload, source) {
 
 const stableSnapshots = {
   cnb: {
-    tag: 'v1.9.3',
-    publishedAt: '2026-12-18T19:37:55Z',
+    tag: 'v1.9.4',
+    publishedAt: '2026-12-27T00:24:37Z',
     assets: [
-      ['RolithaxLauncher.apk', 14854350, 'dcb27214485a795073f3f4119068ad5f78e600ee4594ddf746aaae9d85b7c23e'],
-      [DESKTOP.windows, 68539623, '1cfe5cc1a99c365adc47779a562193a895785d4ec287edc73dc2cfab39640618'],
-      [DESKTOP.linux, 81752497, '523d1a48ad2f2739426cc84dd86160bd836695d5c4783e7060e5cdab40520964'],
+      ['RolithaxLauncher.apk', 15048525, '8bd0f424d5c31fb8dabc8239089c2224e258a4f866518e812c3247f106ac0219'],
+      [DESKTOP.windows, 68539221, 'bd7787391314a382a8d88c16c51336d85d0f7429d2b7adaf61e715cc8f976c3b'],
+      [DESKTOP.linux, 81774297, 'b40fd16699512c39e96dac370d83e6f62edf3271674608aa76c0f90a6056ea2a'],
       ...runtimes,
-      ['SHA256SUMS.txt', 761, '08c9135ea643201e2ee26323795756f4d272738dfbd2c544bcb56620eadd5f75'],
+      ['SHA256SUMS.txt', 761, '3077c3a2743a6caef4a5144c902fcd2d9c5fc601cb90ef9d095aaa1611256fce'],
     ],
   },
   github: {
-    tag: 'v1.9.3',
-    publishedAt: '2026-12-18T19:34:29Z',
+    tag: 'v1.9.4',
+    publishedAt: '2026-12-27T00:16:49Z',
     assets: [
-      ['RolithaxLauncher.apk', 14854350, '7f33eca1fe2a73f423667870039239127718e308cdb915db69549d43429c6142'],
-      ['RolithaxLauncher-Windows-x64-Setup.exe', 68539623, '1cfe5cc1a99c365adc47779a562193a895785d4ec287edc73dc2cfab39640618'],
-      ['RolithaxLauncher-Linux.tar.gz', 81752497, '523d1a48ad2f2739426cc84dd86160bd836695d5c4783e7060e5cdab40520964'],
+      ['RolithaxLauncher.apk', 15048525, 'c05b0e62023fed981399113a027abd5d09a313ffb7a907650ad169ab00e3fa45'],
+      ['RolithaxLauncher-Windows-x64-Setup.exe', 68539221, 'bd7787391314a382a8d88c16c51336d85d0f7429d2b7adaf61e715cc8f976c3b'],
+      ['RolithaxLauncher-Linux.tar.gz', 81774297, 'b40fd16699512c39e96dac370d83e6f62edf3271674608aa76c0f90a6056ea2a'],
       ...runtimes,
-      ['SHA256SUMS.txt', 962, 'bd739cdf4576b1340a5a1fafa557dedde67884ce61f72f17bd78b31e939034c6'],
+      ['SHA256SUMS.txt', 962, '21911edaa10c56b32cf377a106372b3bb87dd5c891c6f4255e980c764d68e3e3'],
     ],
   },
 }
