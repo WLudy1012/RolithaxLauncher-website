@@ -10,6 +10,9 @@ test('built pages contain complete content, metadata and hydration assets', asyn
   for (const [file, path] of [['index', '/'], ['download', '/download']]) {
     const html = await readFile(`dist/${file}.html`, 'utf8')
     assert.match(html, /<h1[^>]*>/)
+    assert.doesNotMatch(html, /<script[^>]*src="[^"]*theme\.js"|<link rel="stylesheet"/)
+    assert.match(html, /<script>[^<]*rolithax-theme/)
+    assert.match(html, /<style>[^<]*@font-face/)
     assert.match(html, /Rolithax/)
     assert.match(html, /Rolithax开发加beta群/)
     assert.match(html, /879067574/)
@@ -19,6 +22,9 @@ test('built pages contain complete content, metadata and hydration assets', asyn
     assert.ok(html.includes(`rel="canonical" href="https://rolithax.wludy.xyz${path}"`))
     assert.match(html, /<script type="module"[^>]*src="[^"]*bundle\//)
     if (file === 'index') {
+      assert.match(html, /<source type="image\/avif"[^>]*island-680\.avif 680w/)
+      assert.match(html, /android-instances-414\.webp 414w/)
+      assert.doesNotMatch(html, /<img[^>]*\.png"/)
       assert.match(html, /class="home-loader"/)
       assert.equal(html.includes('href="/download?channel=beta"'), showBeta)
       assert.equal(html.includes('查看 Beta 版'), showBeta)

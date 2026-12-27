@@ -76,10 +76,10 @@ onBeforeUnmount(() => listeners?.abort())
     justify-items: center;
     pointer-events: none;
     background: linear-gradient(165deg, var(--sky) -35%, var(--horizon) 72%);
-    animation: loader-timeout .24s 2.2s forwards;
+    animation: loader-exit .24s 2.2s forwards;
   }
   :root:not(:has(:target)) .home-loader.ready {
-    animation: loader-timeout .24s 2.2s forwards, loader-exit .46s ease-in forwards;
+    animation: loader-ready .22s ease-out forwards;
   }
   .home-loader strong { font-size: 1.4rem; letter-spacing: -.045em }
   .loader-cube { animation: cube-bob 1.35s ease-in-out infinite }
@@ -104,6 +104,6 @@ onBeforeUnmount(() => listeners?.abort())
 @keyframes cube-bob { 0%, 100% { transform: translateY(4px) } 50% { transform: translateY(-9px) } }
 @keyframes cube-shade { 0%, 100% { opacity: .42 } 50% { opacity: .18; transform: scale(.72) } }
 @keyframes loader-sweep { to { transform: translateX(150%) } }
-@keyframes loader-timeout { to { visibility: hidden; opacity: 0 } }
+@keyframes loader-ready { to { opacity: 0 } }
 @keyframes loader-exit { from { opacity: 1 } to { opacity: 0 } }
 </style>

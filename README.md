@@ -4,7 +4,9 @@ Vue 3 官网，提供 Android、Windows 和 Linux 下载。首页可以切换 An
 
 顶栏和页脚都提供 QQ 群入口。群名「Rolithax开发加beta群」和群号 `879067574` 统一在 `src/links.js` 维护。剪贴板不可用时，页面会选中群号供手动复制。关闭 JavaScript 仍能从页脚找到群号。
 
-首页按屏幕宽度和像素密度加载浮岛插画。连接图标来自客户端的 `windows/Assets/Providers`，示例数据来自[官方 Chunky 面板](https://github.com/WLudy1012/rolithax-schema-plugins/tree/main/plugins/chunky)。西文字体 Space Grotesk 随站点提供，许可证见 `public/assets/space-grotesk-license.txt`。
+首页按屏幕宽度和像素密度选择浮岛插画，优先使用 AVIF，保留 WebP 回退。连接图标来自客户端的 `windows/Assets/Providers`，图标和 Android 截图使用适配显示尺寸的 WebP。示例数据来自[官方 Chunky 面板](https://github.com/WLudy1012/rolithax-schema-plugins/tree/main/plugins/chunky)。西文字体 Space Grotesk 随站点提供，许可证见 `public/assets/space-grotesk-license.txt`。
+
+生产构建把主题初始化脚本和样式写入预渲染 HTML。首页先显示内置发布快照，页面加载后再同步版本。下载页保持即时刷新和浏览器直连测速。
 
 首页的方块动画在首屏插图加载完成或失败时淡出，不等待版本同步。慢网下最多显示约 2.5 秒。滚动、点击或按键可立即跳过。关闭 JavaScript、偏好减少动态效果或直达页面锚点时跳过动画。
 

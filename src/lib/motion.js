@@ -14,10 +14,15 @@ export function useSiteMotion() {
   function configure() {
     stop()
     if (preference.matches || !Element.prototype.animate || !window.IntersectionObserver) return
-    observer = new IntersectionObserver((entries) => {
+    const belowFold = new WeakSet()
+    observer = new IntersectionObserver((entries, current) => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue
-        observer.unobserve(entry.target)
+        if (!entry.isIntersecting && entry.boundingClientRect.top >= (entry.rootBounds?.bottom ?? innerHeight)) {
+          belowFold.add(entry.target)
+          continue
+        }
+        current.unobserve(entry.target)
+        if (!entry.isIntersecting || !belowFold.has(entry.target)) continue
         if (entry.target.contains(document.activeElement)) continue
         const animation = entry.target.animate(
           [{ transform: 'translateY(14px)', opacity: .4 }, { transform: 'none', opacity: 1 }],
@@ -28,7 +33,7 @@ export function useSiteMotion() {
       }
     })
     for (const item of document.querySelectorAll('.feature-copy, .phone-stage, .schema-demo, .platform-list, .runtime-section, .download-notes')) {
-      if (item.getBoundingClientRect().top > innerHeight) observer.observe(item)
+      observer.observe(item)
     }
   }
 

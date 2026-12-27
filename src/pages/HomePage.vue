@@ -7,14 +7,15 @@ import IconMark from '../components/IconMark.vue'
 import ServerPreview from '../components/ServerPreview.vue'
 
 const island = ref(null)
+const islandSources = [440, 680, 960, 1362].map(w => `${assets}island-${w}.avif ${w}w`).join(', ')
 const heroReady = ref(false)
 const releases = shallowRef(channelSnapshots())
 const stable = computed(() => latestRelease(releases.value.stable))
 const showBeta = computed(() => betaAvailable(releases.value))
 
-let request
+const request = new AbortController()
+let idle
 async function checkReleases() {
-  request = new AbortController()
   const { signal } = request
   await syncChannels(releases.value, signal, {
     siteOnly: true,
@@ -22,12 +23,22 @@ async function checkReleases() {
   })
 }
 
+function scheduleCheck() {
+  if (window.requestIdleCallback) {
+    idle = window.requestIdleCallback(checkReleases, { timeout: 2500 })
+  } else {
+    checkReleases()
+  }
+}
+
 onMounted(() => {
   heroReady.value = island.value.complete
-  checkReleases()
+  if (document.readyState === 'complete') scheduleCheck()
+  else window.addEventListener('load', scheduleCheck, { once: true, signal: request.signal })
 })
 onBeforeUnmount(() => {
-  request?.abort()
+  request.abort()
+  if (idle !== undefined) window.cancelIdleCallback(idle)
 })
 
 const platforms = [
@@ -84,13 +95,15 @@ const selected = ref(views[0])
           </a>
         </nav>
       </div>
-      <div class="showcase">
+      <picture class="showcase">
+        <source type="image/avif" :srcset="islandSources"
+          sizes="(max-width: 760px) min(94vw, 410px), min(49vw, 646px)" />
         <img ref="island" class="island" @load="heroReady = true" @error="heroReady = true"
           :src="assets + 'island.webp'" width="1362" height="1155"
           :srcset="assets + 'island-small.webp 720w, ' + assets + 'island.webp 1362w'"
           sizes="(max-width: 760px) min(94vw, 410px), min(49vw, 646px)"
           fetchpriority="high" alt="草地方块浮岛上的小屋、服务器机架和瀑布" />
-      </div>
+      </picture>
     </div>
   </section>
 
@@ -101,7 +114,9 @@ const selected = ref(views[0])
         <button v-for="item in providers" :key="item.id" type="button"
           :aria-expanded="provider?.id === item.id" aria-controls="connect-guide"
           @click="provider = provider?.id === item.id ? null : item">
-          <img :src="assets + item.id + '.png'" width="40" height="40" alt="" />
+          <img :src="assets + item.id + '-56.webp'"
+            :srcset="assets + item.id + '-56.webp 56w, ' + assets + item.id + '-96.webp 96w'"
+            sizes="(max-width: 760px) 28px, 40px" width="40" height="40" alt="" decoding="async" />
           <span>{{ item.name }}</span>
           <IconMark name="chevron" :size="14" />
         </button>
@@ -136,7 +151,9 @@ const selected = ref(views[0])
     <figure class="phone-stage">
       <div class="phone-frame">
         <Transition name="phone-swap">
-          <img :key="selected.id" :src="assets + 'android-' + selected.id + '.png'"
+          <img :key="selected.id" :src="assets + 'android-' + selected.id + '-414.webp'"
+            :srcset="assets + 'android-' + selected.id + '-414.webp 414w, ' + assets + 'android-' + selected.id + '-720.webp 720w'"
+            sizes="230px" decoding="async"
             :alt="'Rolithax Android 开发版的' + selected.name + '页面'"
             width="1080" height="2400" loading="lazy" />
         </Transition>

@@ -52,7 +52,7 @@ onBeforeUnmount(() => {
   <header ref="header" class="site-header" @keydown.esc="closeMenu">
     <div class="container header-inner">
       <a class="brand" href="/" aria-label="Rolithax Launcher 首页">
-        <img :src="assets + 'rolithax-logo.png'" width="38" height="38" alt="" />
+        <img :src="assets + 'rolithax-logo-56.webp'" :srcset="assets + 'rolithax-logo-96.webp 2x'" width="38" height="38" alt="" />
         <span>Rolithax<span class="brand-suffix"> Launcher</span></span>
       </a>
       <button ref="navButton" class="icon-button menu-toggle" type="button"
