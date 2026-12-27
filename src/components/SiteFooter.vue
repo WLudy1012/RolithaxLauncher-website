@@ -17,6 +17,7 @@ import IconMark from './IconMark.vue'
           Rolithax Launcher
         </a>
         <p>独立开发的 MSLX Daemon 客户端，与 MSLTeam 无隶属关系。</p>
+        <p><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">苏ICP备2026091149号</a></p>
       </div>
       <nav class="footer-links" aria-label="项目链接">
         <a :href="repository" target="_blank" rel="noopener noreferrer">GitHub <IconMark name="external" :size="14" /></a>

@@ -13,6 +13,7 @@ test('built pages contain complete content, metadata and hydration assets', asyn
     assert.match(html, /Rolithax/)
     assert.match(html, /Rolithax开发加beta群/)
     assert.match(html, /879067574/)
+    assert.match(html, /<footer\b[^>]*>[\s\S]*?<a href="https:\/\/beian\.miit\.gov\.cn\/"[^>]*>苏ICP备2026091149号<\/a>/)
     assert.match(html, /id="community"/)
     assert.doesNotMatch(html, /<!--app-html-->|<div id="app"[^>]*><\/div>/)
     assert.ok(html.includes(`rel="canonical" href="https://rolithax.wludy.xyz${path}"`))

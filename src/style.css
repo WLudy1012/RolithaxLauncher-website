@@ -142,6 +142,7 @@ a, button { transition: color .18s, background-color .18s, border-color .18s, tr
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 52px 0; gap: 24px }
 .footer-inner .brand { font-size: 1.12rem }
 .footer-inner p { margin-top: 8px; color: var(--muted); font-size: .825rem }
+.footer-inner p a:hover { color: var(--accent); text-decoration: underline }
 .footer-links { flex-wrap: wrap; gap: 12px 24px; color: var(--muted); font-size: .9rem }
 .footer-links a { display: inline-flex; align-items: center; gap: 3px }
 
