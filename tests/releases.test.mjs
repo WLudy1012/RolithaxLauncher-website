@@ -188,6 +188,7 @@ test('stable results render immediately while a slow beta is pending', async t =
   assert.equal(betaAvailable(preview), false)
   delayed.resolve()
   const current = await task
+  assert.deepEqual(globalThis.fetch.mock.calls.map(call => call.arguments[1].priority), ['low', 'low', 'low', 'low'])
   assert.equal(betaAvailable(current), true)
   assert.notEqual(current.stable, previous.stable)
   assert.equal(betaAvailable(preview), false)

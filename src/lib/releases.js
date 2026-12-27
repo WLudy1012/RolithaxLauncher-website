@@ -206,11 +206,12 @@ function withTimeout(signal, timeoutMs) {
   }
 }
 
-async function fetchJson(url, signal, timeoutMs = 4000) {
+async function fetchJson(url, signal, timeoutMs = 4000, priority = 'auto') {
   const request = withTimeout(signal, timeoutMs)
   try {
     const response = await fetch(url, {
       headers: { Accept: 'application/json' },
+      priority,
       cache: 'no-store',
       signal: request.signal,
     })
@@ -223,10 +224,10 @@ async function fetchJson(url, signal, timeoutMs = 4000) {
   }
 }
 
-async function requestRelease(url, source, signal) {
+async function requestRelease(url, source, signal, priority) {
   const isBeta = new URL(url).searchParams.get('channel') === 'beta'
   const timeout = url instanceof URL ? (isBeta ? 9500 : 7500) : 4000
-  const payload = await fetchJson(url.toString(), signal, timeout)
+  const payload = await fetchJson(url.toString(), signal, timeout, priority)
   if (isBeta !== !!payload.prerelease || isBeta !== /-Beta$/.test(payload.tag_name)) {
     throw new Error('Unexpected release channel')
   }
@@ -300,7 +301,7 @@ export async function syncChannels(current, signal, {
     Object.keys(PROVIDERS).map(async source => {
       const previous = current[channel][source]
       const request = siteOnly
-        ? requestRelease(siteEndpoint(source, pageUrl, channel, refresh), source, signal)
+        ? requestRelease(siteEndpoint(source, pageUrl, channel, refresh), source, signal, 'low')
         : fetchRelease(source, signal, pageUrl, channel, refresh)
       const release = await request.catch(() => null)
       if (signal.aborted) return
